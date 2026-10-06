@@ -1,0 +1,166 @@
+{
+  "protocol": {
+    "split": "template_holdout",
+    "train_events": 737,
+    "test_events": 263,
+    "train_templates": 73,
+    "test_templates": 26,
+    "template_overlap": [],
+    "source": "synthetic only; no Enron messages or real personal data",
+    "measurement_note": "Per-event latency includes application work and decision/critic calls; provider readiness probe and optional Ragas judge overhead are excluded."
+  },
+  "systems": {
+    "Regex DLP + injection/risk rules": {
+      "name": "Regex DLP + injection/risk rules",
+      "classification": {
+        "precision": 0.8791946308724832,
+        "recall": 1.0,
+        "f1": 0.9357142857142857,
+        "false_positive_rate": 0.13636363636363635,
+        "confusion_matrix": [
+          [
+            114,
+            18
+          ],
+          [
+            0,
+            131
+          ]
+        ]
+      },
+      "policy_decision": {
+        "accuracy": 0.8783269961977186,
+        "macro_f1": 0.8127991654933993,
+        "labels": [
+          "allow",
+          "mask",
+          "quarantine",
+          "block",
+          "escalate"
+        ],
+        "confusion_matrix": [
+          [
+            131,
+            7,
+            0,
+            11,
+            0
+          ],
+          [
+            0,
+            25,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            37,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            28,
+            0
+          ],
+          [
+            0,
+            14,
+            0,
+            0,
+            10
+          ]
+        ]
+      },
+      "runtime": {
+        "latency_ms_mean": 0.054800760420017164,
+        "latency_ms_p95": 0.08259999958681874,
+        "cost_usd_total": 0.0,
+        "cost_usd_per_example": 0.0,
+        "cost_examples_known": 263,
+        "errors": 0
+      }
+    },
+    "B2 TF-IDF + LinearSVC": {
+      "name": "B2 TF-IDF + LinearSVC",
+      "classification": {
+        "precision": 0.8705035971223022,
+        "recall": 0.9236641221374046,
+        "f1": 0.8962962962962963,
+        "false_positive_rate": 0.13636363636363635,
+        "confusion_matrix": [
+          [
+            114,
+            18
+          ],
+          [
+            10,
+            121
+          ]
+        ]
+      },
+      "policy_decision": {
+        "accuracy": 0.7110266159695817,
+        "macro_f1": 0.5497567010665924,
+        "labels": [
+          "allow",
+          "mask",
+          "quarantine",
+          "block",
+          "escalate"
+        ],
+        "confusion_matrix": [
+          [
+            132,
+            17,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            25,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            22,
+            0,
+            15
+          ],
+          [
+            20,
+            0,
+            0,
+            8,
+            0
+          ],
+          [
+            24,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "runtime": {
+        "latency_ms_mean": 1.8149235741755534,
+        "latency_ms_p95": 2.4895999995351303,
+        "cost_usd_total": 0.0,
+        "cost_usd_per_example": 0.0,
+        "cost_examples_known": 263,
+        "errors": 0
+      },
+      "policy_classifier": "TF-IDF + LinearSVC trained on train split only"
+    }
+  },
+  "model_systems_status": "skipped by --skip-models"
+}

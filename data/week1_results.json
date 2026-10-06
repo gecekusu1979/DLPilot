@@ -1,0 +1,86 @@
+{
+  "evaluation": {
+    "protocol": "template_holdout",
+    "train_events": 737,
+    "test_events": 263,
+    "train_templates": 73,
+    "test_templates": 26,
+    "template_overlap": []
+  },
+  "classification_results": [
+    {
+      "name": "B1 regex (doğrulayıcısız)",
+      "precision": 0.8604651162790697,
+      "recall": 0.8473282442748091,
+      "f1": 0.8538461538461538,
+      "fpr": 0.13636363636363635,
+      "latency_ms": 0.009662737643736603
+    },
+    {
+      "name": "B1 regex + doğrulayıcı",
+      "precision": 0.9098360655737705,
+      "recall": 0.8473282442748091,
+      "f1": 0.8774703557312253,
+      "fpr": 0.08333333333333333,
+      "latency_ms": 0.013019391632671627
+    },
+    {
+      "name": "B2 TF-IDF + LinearSVC",
+      "precision": 0.8705035971223022,
+      "recall": 0.9236641221374046,
+      "f1": 0.8962962962962963,
+      "fpr": 0.13636363636363635,
+      "latency_ms": 0.13625285170570425
+    }
+  ],
+  "policy_decision_result": {
+    "name": "B2 policy: TF-IDF + LinearSVC",
+    "accuracy": 0.7110266159695817,
+    "macro_f1": 0.5497567010665924,
+    "latency_ms": 0.16598555132644446,
+    "labels": [
+      "allow",
+      "mask",
+      "quarantine",
+      "block",
+      "escalate"
+    ],
+    "confusion_matrix": [
+      [
+        132,
+        17,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        25,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        22,
+        0,
+        15
+      ],
+      [
+        20,
+        0,
+        0,
+        8,
+        0
+      ],
+      [
+        24,
+        0,
+        0,
+        0,
+        0
+      ]
+    ]
+  }
+}

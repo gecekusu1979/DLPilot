@@ -1,0 +1,18 @@
+{
+  "protocol": "synthetic_gold_span_holdout",
+  "split": "test",
+  "evaluated_events": 263,
+  "gold_pii_spans": 111,
+  "covered_pii_spans": 111,
+  "masking_recall": 1.0,
+  "exact_span_recall": 1.0,
+  "gold_values_still_present_after_mask": 0,
+  "residual_value_rate": 0.0,
+  "finding_count": 111,
+  "findings_outside_gold_spans": 0,
+  "missed_event_ids": [],
+  "presidio_available": false,
+  "person_recognition_enabled": false,
+  "detector_mode": "regex+secret_scanner (Presidio unavailable fallback)",
+  "privacy_note": "Synthetic content only; result file stores aggregate metrics and event IDs."
+}
