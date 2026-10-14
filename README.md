@@ -71,3 +71,112 @@ python -m pytest tests
 Presidio testi, Presidio kurulu değilse pytest tarafından atlanır. Prompt-injection test vektörleri `data/prompt_injection_cases.jsonl` içinde; AgentDojo'dan esinlenen özgün belge vektörleridir.
 
 Masking recall script'i Presidio kurulu değilse açıkça `regex+secret_scanner` yedek modunu raporlar. Bu sonuç, Presidio e-posta/telefon/kişi tanıyıcılarının ölçümü olarak yorumlanmamalıdır.
+
+---
+
+## Mimari
+
+### Dizin Ağacı
+
+```
+DLPilot/
+├── pyproject.toml
+├── data/
+│   ├── events.jsonl                # 1 000 sentetik e-posta olayı
+│   ├── dataset_manifest.json
+│   ├── policies.jsonl              # KVKK / GDPR madde parçaları
+│   ├── prompt_injection_cases.jsonl
+│   ├── week1_results.json
+│   ├── week5_results.json
+│   └── masking_quality_results.json
+├── scripts/
+│   ├── run_week1.py                # Veri kümesi üretimi
+│   ├── evaluate_week5.py           # Karşılaştırmalı değerlendirme
+│   └── measure_masking_recall.py
+├── src/dlpilot/
+│   ├── schema.py                   # ContentEvent, Channel, Decision
+│   ├── evaluation.py
+│   ├── privacy/
+│   │   ├── finding.py
+│   │   ├── detector.py             # Birleşik detect() arayüzü
+│   │   ├── masker.py               # PresidioMasker
+│   │   └── secrets.py              # GitLeak Radar 1.5.5 uyarlaması
+│   ├── policy/
+│   │   └── retriever.py            # ChromaPolicyRetriever (Chroma + TF-IDF)
+│   ├── models/
+│   │   ├── base.py                 # ChatModel protokolü
+│   │   ├── factory.py
+│   │   └── providers.py            # OllamaChatModel, OpenAICompatibleChatModel
+│   ├── baselines/
+│   │   ├── regex_dlp.py
+│   │   ├── tfidf_svm.py
+│   │   └── llm.py                  # LLMOnlyBaseline, ClassicRAGBaseline
+│   ├── agents/
+│   │   ├── classification.py
+│   │   ├── context_risk.py         # RiskAssessment (0-100 skor)
+│   │   ├── policy_agent.py         # PolicyDecisionAgent, CriticAgent
+│   │   └── orchestrator.py         # AgenticOrchestrator, AuditLogger
+│   ├── validators/checks.py
+│   └── ui/app.py                   # Streamlit arayüzü
+├── tests/
+└── reports/report_draft.md
+```
+
+### Bileşen Haritası
+
+| Katman | Modül | Sorumluluk |
+|---|---|---|
+| Şema | `schema.py` | `ContentEvent`, `Channel`, `Label`, `Decision` |
+| Doğrulayıcılar | `validators/checks.py` | TCKN checksum, TR IBAN, Luhn |
+| Gizli Tarama | `privacy/secrets.py` | AWS/GH/API anahtar kalıpları + yüksek entropi |
+| Tespit | `privacy/detector.py` | Regex + Presidio + secrets → birleşik `Finding` listesi |
+| Maskeleme | `privacy/masker.py` | `<TCKN_1>`, `<IBAN_1>`, `<CARD_1>`, `<SECRET_1>` |
+| Politika Deposu | `policy/retriever.py` | Chroma + yerel TF-IDF vektörü (API'siz) |
+| LLM Sağlayıcılar | `models/` | Ollama (yerel) / OpenAI-compat (bulut) |
+| Baseline'lar | `baselines/` | Regex · TF-IDF+SVM · LLM-only · ClassicRAG |
+| Risk Değerlendirme | `agents/context_risk.py` | Prompt injection + ambiguity; 0-100 skor → low/medium/high/critical |
+| Politika Ajanları | `agents/policy_agent.py` | PolicyDecisionAgent → CriticAgent (ikinci geçiş) |
+| Orkestratör | `agents/orchestrator.py` | Tam pipeline + AuditLogger |
+| UI | `ui/app.py` | Tespit önizleme, karar, atıf, analist kuyruğu |
+
+### Agentic RAG Veri Akışı
+
+```
+ContentEvent
+  → PresidioMasker          (PII tespiti + maskeleme)
+  → detect()                (Regex + Presidio + SecretScanner)
+  → assess_risk()           (0-100 risk skoru, tier)
+  → PolicyRetrievalAgent    (Chroma TF-IDF top-k)
+  → PolicyDecisionAgent     (LLM → decision + citations)
+  → CriticAgent             (ikinci geçiş doğrulama)
+  → _apply_policy_floors()  (deterministic güvenlik tabanları)
+  → AuditLogger             (maskelenmiş JSONL kaydı)
+  → AgenticResult
+```
+
+### Karar Türleri
+
+| Karar | Anlamı |
+|---|---|
+| `allow` | İçerik güvenli |
+| `mask` | PII maskelendi; iletişim devam eder |
+| `quarantine` | Tutulur; analist incelemesi bekler |
+| `block` | Gönderim engellendi |
+| `escalate` | Politika yetersiz; insan kararı zorunlu |
+
+`block`, `quarantine`, `escalate` → `data/audit_log.jsonl` → `pending_analyst` kuyruğu
+
+### Model Sağlayıcı Konfigürasyonu
+
+```powershell
+# Yerel Ollama
+$env:DLPILOT_MODEL_PROVIDER = "ollama"
+$env:DLPILOT_OLLAMA_MODEL   = "gemma4"
+$env:DLPILOT_OLLAMA_URL     = "http://localhost:11434"
+
+# Bulut (OpenAI uyumlu)
+$env:DLPILOT_MODEL_PROVIDER     = "cloud"
+$env:DLPILOT_CLOUD_API_KEY      = "..."
+$env:DLPILOT_CLOUD_MODEL        = "..."
+$env:DLPILOT_CLOUD_BASE_URL     = "https://api.openai.com/v1"
+```
