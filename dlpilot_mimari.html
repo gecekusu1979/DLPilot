@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DLPilot — Sistem Mimarisi</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f2f1ec;
+      min-height: 100vh;
+      padding: 36px 24px 48px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: #222;
+      margin-bottom: 28px;
+    }
+
+    /* ── Outer wrapper ── */
+    .outer {
+      display: flex;
+      gap: 16px;
+      max-width: 960px;
+      margin: 0 auto;
+      align-items: flex-start;
+    }
+
+    /* ── Left pipeline column ── */
+    .pipeline {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+    }
+
+    /* ── Arrow ── */
+    .arrow {
+      font-size: 22px;
+      color: #666;
+      line-height: 1;
+      padding: 6px 0;
+      text-align: center;
+      width: 100%;
+    }
+
+    /* ── Layer box ── */
+    .layer {
+      width: 100%;
+      border-radius: 14px;
+      padding: 14px 16px;
+      border: 2px solid transparent;
+    }
+
+    .layer-title {
+      font-weight: 700;
+      font-size: 14px;
+      text-align: center;
+      margin-bottom: 3px;
+    }
+
+    .layer-sub {
+      font-size: 11.5px;
+      color: #555;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    /* ── Card row ── */
+    .card-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    /* ── Single Card ── */
+    .card {
+      flex: 1 1 110px;
+      max-width: 160px;
+      border-radius: 10px;
+      padding: 9px 10px;
+      text-align: center;
+      word-break: break-word;
+    }
+
+    .card-title {
+      font-weight: 600;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .card-sub {
+      font-size: 10.5px;
+      margin-top: 4px;
+      opacity: .72;
+      line-height: 1.4;
+    }
+
+    /* ── Badge ── */
+    .badge {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      line-height: 16px;
+      border-radius: 50%;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #fff;
+      text-align: center;
+      margin-right: 3px;
+      vertical-align: middle;
+    }
+
+    .badge-purple {
+      background: #5a4faa;
+    }
+
+    .badge-teal {
+      background: #2a9078;
+    }
+
+    /* ────────────────── THEMES ────────────────── */
+    .t-channel {
+      background: #edecea;
+      border-color: #c5c4bc;
+    }
+
+    .t-channel .layer-title {
+      color: #333;
+    }
+
+    .t-channel .card {
+      background: #e2e1db;
+      border: 1.5px solid #b5b4ab;
+      color: #333;
+    }
+
+    .t-agent {
+      background: #eae8f5;
+      border-color: #b0a8e0;
+    }
+
+    .t-agent .layer-title {
+      color: #39308a;
+    }
+
+    .t-agent .card {
+      background: #cdc8ed;
+      border: 1.5px solid #9e96d4;
+      color: #2b2870;
+    }
+
+    .t-privacy {
+      background: #dff2ee;
+      border-color: #7bc9b7;
+    }
+
+    .t-privacy .layer-title {
+      color: #19685a;
+    }
+
+    .t-privacy .card {
+      background: #a8ddd4;
+      border: 1.5px solid #65b8a6;
+      color: #154e40;
+    }
+
+    .t-tool {
+      background: #edecea;
+      border-color: #c5c4bc;
+    }
+
+    .t-tool .layer-title {
+      color: #333;
+    }
+
+    .t-tool .card {
+      background: #e2e1db;
+      border: 1.5px solid #b5b4ab;
+      color: #333;
+    }
+
+    .t-baseline {
+      background: #e7ecf5;
+      border-color: #9fafe0;
+    }
+
+    .t-baseline .layer-title {
+      color: #243369;
+    }
+
+    .t-baseline .card {
+      background: #c2cde8;
+      border: 1.5px solid #8da0ce;
+      color: #1c2d58;
+    }
+
+    .t-data {
+      background: #edecea;
+      border-color: #c5c4bc;
+    }
+
+    .t-data .layer-title {
+      color: #333;
+    }
+
+    .t-data .card {
+      background: #e2e1db;
+      border: 1.5px solid #b5b4ab;
+      color: #333;
+      max-width: 140px;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 190px;
+      flex-shrink: 0;
+      margin-top: 0;
+    }
+
+    .sidebar-box {
+      background: #fce9e6;
+      border: 2px solid #c9614f;
+      border-radius: 14px;
+      padding: 14px 12px;
+      text-align: center;
+    }
+
+    .sidebar-title {
+      font-weight: 700;
+      font-size: 13.5px;
+      color: #8b1f10;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+
+    .sidebar-section {
+      font-size: 10px;
+      font-weight: 700;
+      color: #a04030;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      margin: 8px 0 4px;
+    }
+
+    .sidebar-item {
+      font-size: 11px;
+      color: #6b2010;
+      background: #fad5d0;
+      border-radius: 6px;
+      padding: 3px 8px;
+      margin-bottom: 4px;
+    }
+
+    /* ── Decision row ── */
+    .decisions {
+      max-width: 960px;
+      margin: 22px auto 0;
+      background: #fff;
+      border: 1.5px solid #d4d3cd;
+      border-radius: 14px;
+      padding: 16px 20px;
+    }
+
+    .decisions-title {
+      font-weight: 700;
+      font-size: 13.5px;
+      color: #333;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .dec-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .dec-card {
+      flex: 1 1 130px;
+      max-width: 165px;
+      border-radius: 8px;
+      padding: 9px 12px;
+      text-align: center;
+    }
+
+    .dec-label {
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+
+    .dec-sub {
+      font-size: 10.5px;
+      margin-top: 3px;
+    }
+
+    /* ── Flow bar ── */
+    .flowbar {
+      max-width: 960px;
+      margin: 14px auto 0;
+      background: #f7f6f0;
+      border: 1.5px solid #d4d3cd;
+      border-radius: 14px;
+      padding: 14px 20px;
+    }
+
+    .flowbar-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: #333;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    .flow-tokens {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      align-items: center;
+      font-size: 11px;
+      color: #444;
+    }
+
+    .ft {
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-family: monospace;
+    }
+
+    .ft-purple {
+      background: #cdc8ed;
+      color: #2b2870;
+    }
+
+    .ft-teal {
+      background: #a8ddd4;
+      color: #154e40;
+    }
+
+    .ft-arr {
+      color: #888;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>DLPilot — Sistem Mimarisi</h1>
+
+  <div class="outer">
+
+    <!-- ══ LEFT PIPELINE ══ -->
+    <div class="pipeline">
+
+      <!-- 1 — Giriş Kanalları -->
+      <div class="layer t-channel">
+        <div class="layer-title">Giriş Kanalları — <code>schema.Channel</code></div>
+        <div class="card-row" style="margin-top:8px;">
+          <div class="card">
+            <div class="card-title">📧 E-posta</div>
+            <div class="card-sub">Channel.EMAIL</div>
+          </div>
+          <div class="card">
+            <div class="card-title">📄 Dosya</div>
+            <div class="card-sub">Channel.FILE</div>
+          </div>
+          <div class="card">
+            <div class="card-title">📋 Paste</div>
+            <div class="card-sub">Channel.PASTE</div>
+          </div>
+          <div class="card">
+            <div class="card-title">💻 Kod</div>
+            <div class="card-sub">Channel.CODE</div>
+          </div>
+          <div class="card">
+            <div class="card-title">🖥 Streamlit UI</div>
+            <div class="card-sub">ui/app.py</div>
+          </div>
+          <div class="card">
+            <div class="card-title">⚙️ Batch</div>
+            <div class="card-sub">evaluate_week5.py</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow">↓</div>
+
+      <!-- 2 — Agent Katmanı -->
+      <div class="layer t-agent">
+        <div class="layer-title">Agent Katmanı — <code>AgenticOrchestrator</code></div>
+        <div class="card-row">
+          <div class="card">
+            <div class="card-title"><span class="badge badge-purple">1</span>İçerik Sınıflandırma</div>
+            <div class="card-sub">ContentClassificationAgent<br /><em>classification.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="badge badge-purple">2</span>Politika Erişimi</div>
+            <div class="card-sub">PolicyRetrievalAgent<br /><em>policy_agent.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="badge badge-purple">3</span>Risk Değerlendirme</div>
+            <div class="card-sub">assess_risk()<br />0–100 skor<br /><em>context_risk.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="badge badge-purple">4</span>Politika Kararı</div>
+            <div class="card-sub">PolicyDecisionAgent<br /><em>policy_agent.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="badge badge-purple">5</span>Critic</div>
+            <div class="card-sub">CriticAgent<br />2. geçiş<br /><em>policy_agent.py</em></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow">↓</div>
+
+      <!-- 3 — Privacy Pipeline -->
+      <div class="layer t-privacy">
+        <div class="layer-title">Privacy Pipeline — Sabit Adımlar</div>
+        <div class="card-row">
+          <div class="card">
+            <div class="card-title"><span class="badge badge-teal">A</span>PII Tespiti</div>
+            <div class="card-sub">detect()<br />Regex + Presidio + GitLeak<br /><em>detector.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="badge badge-teal">B</span>Maskeleme</div>
+            <div class="card-sub">PresidioMasker.mask()<br />&lt;TCKN_1&gt; &lt;IBAN_1&gt;<br /><em>masker.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="badge badge-teal">C</span>Gizli Tarama</div>
+            <div class="card-sub">scan_secrets()<br />AWS/GH/API + entropi<br /><em>secrets.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="badge badge-teal">D</span>Politika Tabanları</div>
+            <div class="card-sub">_apply_policy_floors()<br />DLP-2…DLP-6<br /><em>orchestrator.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="badge badge-teal">E</span>Denetim Kaydı</div>
+            <div class="card-sub">AuditLogger.append()<br />maskelenmiş JSONL<br /><em>orchestrator.py</em></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow">↓</div>
+
+      <!-- 4 — Araç / Model Katmanı -->
+      <div class="layer t-tool">
+        <div class="layer-title">Araç / Model Katmanı</div>
+        <div class="card-row" style="margin-top:8px;">
+          <div class="card">
+            <div class="card-title">🔍 Doğrulayıcılar</div>
+            <div class="card-sub">valid_tckn()<br />valid_iban_tr()<br />luhn_ok()<br /><em>validators/</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title">📚 Chroma</div>
+            <div class="card-sub">ChromaPolicyRetriever<br />TF-IDF yerel<br /><em>policy/retriever.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title">🤖 Ollama</div>
+            <div class="card-sub">OllamaChatModel<br />gemma4 / yerel<br /><em>models/providers.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title">☁️ Bulut LLM</div>
+            <div class="card-sub">OpenAICompatible<br />DLPILOT_CLOUD_*<br /><em>models/providers.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title">🏭 Fabrika</div>
+            <div class="card-sub">ModelFactory<br />DLPILOT_MODEL_PROVIDER<br /><em>models/factory.py</em></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow">↓</div>
+
+      <!-- 5 — Baseline'lar -->
+      <div class="layer t-baseline">
+        <div class="layer-title">Baseline Sistemleri — Karşılaştırmalı Değerlendirme</div>
+        <div class="card-row" style="margin-top:8px;">
+          <div class="card">
+            <div class="card-title">📝 Regex DLP</div>
+            <div class="card-sub">find_spans()<br /><em>baselines/regex_dlp.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title">📊 TF-IDF+SVM</div>
+            <div class="card-sub">TfidfSvmBaseline<br /><em>baselines/tfidf_svm.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title">🤖 LLM-Only</div>
+            <div class="card-sub">LLMOnlyBaseline<br /><em>baselines/llm.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title">📖 Klasik RAG</div>
+            <div class="card-sub">ClassicRAGBaseline<br /><em>baselines/llm.py</em></div>
+          </div>
+          <div class="card">
+            <div class="card-title">🚀 Agentic RAG</div>
+            <div class="card-sub">AgenticOrchestrator<br /><em>agents/orchestrator.py</em></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow">↓</div>
+
+      <!-- 6 — Veri Katmanı -->
+      <div class="layer t-data">
+        <div class="layer-title">Veri Katmanı</div>
+        <div class="card-row" style="margin-top:8px;">
+          <div class="card">
+            <div class="card-title">📬 events.jsonl</div>
+            <div class="card-sub">1000 sentetik e-posta, 99 şablon ailesi</div>
+          </div>
+          <div class="card">
+            <div class="card-title">⚖️ policies.jsonl</div>
+            <div class="card-sub">KVKK / GDPR madde parçaları</div>
+          </div>
+          <div class="card">
+            <div class="card-title">🎯 prompt_injection_cases.jsonl</div>
+            <div class="card-sub">Enjeksiyon test vektörleri</div>
+          </div>
+          <div class="card">
+            <div class="card-title">🗂 audit_log.jsonl</div>
+            <div class="card-sub">pending_analyst maskelenmiş kayıtlar</div>
+          </div>
+          <div class="card">
+            <div class="card-title">📈 week5_results.json</div>
+            <div class="card-sub">P/R/F1 · FPR · atıf · maliyet</div>
+          </div>
+          <div class="card">
+            <div class="card-title">🗄 Chroma DB</div>
+            <div class="card-sub">data/chroma/ vektör deposu</div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /pipeline -->
+
+    <!-- ══ SIDEBAR ══ -->
+    <div class="sidebar">
+      <div class="sidebar-box">
+        <div class="sidebar-title">🔴 İnsan Onayı<br />(Analist Kuyruğu)</div>
+
+        <div class="sidebar-section">Tetikleyen Kararlar</div>
+        <div class="sidebar-item">block</div>
+        <div class="sidebar-item">quarantine</div>
+        <div class="sidebar-item">escalate</div>
+
+        <div class="sidebar-section">Risk Faktörleri</div>
+        <div class="sidebar-item">credential / secret</div>
+        <div class="sidebar-item">prompt_injection</div>
+        <div class="sidebar-item">external + PII</div>
+        <div class="sidebar-item">policy ambiguous</div>
+
+        <div class="sidebar-section">Çıktı</div>
+        <div class="sidebar-item">audit_log.jsonl</div>
+        <div class="sidebar-item">pending_analyst</div>
+        <div class="sidebar-item">maskelenmiş kayıt</div>
+      </div>
+    </div>
+
+  </div><!-- /outer -->
+
+  <!-- ── Karar Türleri ── -->
+  <div class="decisions">
+    <div class="decisions-title">Karar Türleri — <code>schema.Decision</code></div>
+    <div class="dec-row">
+      <div class="dec-card" style="background:#e8f5e9;border:1.5px solid #81c784;">
+        <div class="dec-label" style="color:#2e7d32;">✅ allow</div>
+        <div class="dec-sub" style="color:#4a7a4e;">İçerik güvenli</div>
+      </div>
+      <div class="dec-card" style="background:#fff8e1;border:1.5px solid #ffd54f;">
+        <div class="dec-label" style="color:#e67000;">🔏 mask</div>
+        <div class="dec-sub" style="color:#8a6000;">PII maskelendi, iletişim devam</div>
+      </div>
+      <div class="dec-card" style="background:#fff3e0;border:1.5px solid #ffb74d;">
+        <div class="dec-label" style="color:#e65100;">🔒 quarantine</div>
+        <div class="dec-sub" style="color:#8a3000;">Tutulur — analist bekler</div>
+      </div>
+      <div class="dec-card" style="background:#fce4ec;border:1.5px solid #f48fb1;">
+        <div class="dec-label" style="color:#b71c1c;">🚫 block</div>
+        <div class="dec-sub" style="color:#7b0000;">Gönderim engellendi</div>
+      </div>
+      <div class="dec-card" style="background:#ede7f6;border:1.5px solid #b39ddb;">
+        <div class="dec-label" style="color:#4527a0;">⬆️ escalate</div>
+        <div class="dec-sub" style="color:#311b92;">Politika yetersiz — insan kararı</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Pipeline Akışı ── -->
+  <div class="flowbar">
+    <div class="flowbar-title">AgenticOrchestrator.run() — Veri Akışı</div>
+    <div class="flow-tokens">
+      <span class="ft ft-purple">ContentEvent</span>
+      <span class="ft-arr">→</span>
+      <span class="ft ft-purple">ContentClassificationAgent</span>
+      <span class="ft-arr">→</span>
+      <span class="ft ft-teal">PresidioMasker.mask()</span>
+      <span class="ft-arr">→</span>
+      <span class="ft ft-teal">detect() [regex+Presidio+secrets]</span>
+      <span class="ft-arr">→</span>
+      <span class="ft ft-purple">assess_risk() [0–100]</span>
+      <span class="ft-arr">→</span>
+      <span class="ft ft-purple">PolicyRetrievalAgent [Chroma TF-IDF]</span>
+      <span class="ft-arr">→</span>
+      <span class="ft ft-purple">PolicyDecisionAgent [LLM]</span>
+      <span class="ft-arr">→</span>
+      <span class="ft ft-purple">CriticAgent [2. geçiş]</span>
+      <span class="ft-arr">→</span>
+      <span class="ft ft-teal">_apply_policy_floors()</span>
+      <span class="ft-arr">→</span>
+      <span class="ft ft-teal">AuditLogger</span>
+      <span class="ft-arr">→</span>
+      <span class="ft ft-purple">AgenticResult</span>
+    </div>
+  </div>
+
+</body>
+
+</html>
