@@ -1,4 +1,4 @@
-# DLPilot
+#DLPilot
 
 DLPilot, Türkçe kurumsal e-postalarda hassas veri sızıntısı riskini azaltmak için hazırlanmış bir veri kaybı önleme (DLP) karar destek prototipidir. İçerik önce yerelde taranıp maskelenir; karar akışında kamuya açık politika parçaları, dil modeli ve deterministik denetimler birlikte kullanılır.
 
