@@ -14,6 +14,7 @@ from ..data.gold_rules import has_approved_workflow_marker
 from ..models.base import ChatModel, ModelResponse
 from ..paths import default_audit_path
 from ..policy.retriever import PolicyRetriever, RetrievedPolicy
+from ..policy.rules import apply_rules, load_active_policy, normalize_rules, rules_digest
 from ..privacy.masker import EntityFinding, PresidioMasker
 from .classification import ContentClassification, ContentClassificationAgent
 from ..i18n import rationale_tr as _rationale_tr
@@ -26,6 +27,14 @@ from .user_risk import UserRiskBook, enabled as user_risk_enabled, tighten
 
 
 APPROVAL_DECISIONS = {"block", "quarantine", "escalate"}
+
+
+@dataclass(frozen=True)
+class DecisionTraceStep:
+    stage: str
+    decision: str
+    rationale: str
+    citation_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -52,6 +61,10 @@ class AgenticResult:
     drip: dict | None = None  # sliding-window identifier count for this sender (agents/drip.py)
     user_risk: dict | None = None  # adaptive sender risk level (agents/user_risk.py)
     incident_id: str | None = None  # KVKK 72-hour breach clock opened by a canary hit
+    decision_trace: tuple[DecisionTraceStep, ...] = ()
+    applied_custom_rule_ids: tuple[str, ...] = ()
+    custom_policy_version: str | None = None
+    custom_policy_sha256: str | None = None
 
     @property
     def rationale_tr(self) -> str:
@@ -160,6 +173,10 @@ class AuditLogger:
             "llm_bypassed": result.llm_bypassed,
             "bulk_count": result.risk.bulk_count,
         }
+        if result.applied_custom_rule_ids:
+            record["custom_policy_rule_ids"] = list(result.applied_custom_rule_ids)
+        record["custom_policy_version"] = result.custom_policy_version
+        record["custom_policy_sha256"] = result.custom_policy_sha256
         if result.user_risk is not None:
             record["user_risk_level"] = result.user_risk["level"]
         if result.drip is not None:
@@ -285,7 +302,8 @@ class AgenticOrchestrator:
                  early_stop_on_high_risk: bool = True,
                  tenant_id: str | None = None,
                  drip_tracker: DripTracker | None = None,
-                 user_risk_book: UserRiskBook | None = None):
+                 user_risk_book: UserRiskBook | None = None,
+                 custom_rules: list[dict] | None = None):
         self.masker = masker or PresidioMasker()
         self.classifier = ContentClassificationAgent(self.masker)
         self.retrieval_agent = PolicyRetrievalAgent(retriever, top_k=top_k)
@@ -295,6 +313,7 @@ class AgenticOrchestrator:
         self.mask_before_model = mask_before_model
         self.early_stop_on_high_risk = early_stop_on_high_risk
         self.tenant_id = tenant_id
+        self.custom_rules = normalize_rules(custom_rules) if custom_rules is not None else None
         self.audit_logger = audit_logger or AuditLogger(masker=self.masker)
         # Both opt-in (DLPILOT_DRIP=1, DLPILOT_USER_RISK=1) unless passed in.
         self.drip_tracker = drip_tracker if drip_tracker is not None else DripTracker.from_env()
@@ -326,6 +345,15 @@ class AgenticOrchestrator:
     def run(self, event, write_audit: bool = True, observe: bool | None = None) -> AgenticResult:
         """``observe``: count this message for drip detection (default: when it is audited)."""
         observe = write_audit if observe is None else observe
+        if self.custom_rules is None:
+            active_policy = load_active_policy()
+            active_rules = active_policy["rules"]
+            policy_version = active_policy["version_id"]
+            policy_digest = active_policy["rules_sha256"]
+        else:
+            active_rules = self.custom_rules
+            policy_version = None
+            policy_digest = rules_digest(active_rules)
         classification = self.classifier.classify(event.content)
         entity_types = sorted({item.entity_type for item in classification.findings})
         retrieved = list(self.retrieval_agent.retrieve(event.content, tenant_id=self.tenant_id))
@@ -349,14 +377,25 @@ class AgenticOrchestrator:
         if "canary" in classification.risk_types:
             # A planted honeytoken left the building: a confirmed leak, always stopped.
             citations = tuple(self._resolve_citations(("DLP-12", "KVKK-12"), retrieved))
+            rationale = (
+                "İletide kuruma ait tuzak (kanarya) kayıt bulundu; bu değerler yalnız sızıntıyı "
+                "yakalamak için üretildi. Gönderim durduruldu ve KVKK 72 saatlik ihlal süreci başlatıldı."
+            )
             result = AgenticResult(
                 decision="block",
-                rationale=("İletide kuruma ait tuzak (kanarya) kayıt bulundu; bu değerler yalnız sızıntıyı "
-                           "yakalamak için üretildi. Gönderim durduruldu ve KVKK 72 saatlik ihlal süreci başlatıldı."),
+                rationale=rationale,
                 citations=citations, findings=classification.findings, classification=classification,
                 risk=risk, retrieved=tuple(retrieved), model_responses=(), requires_approval=True,
                 approval_state="pending_analyst", citation_valid=bool(citations), llm_bypassed=True,
                 drip=drip, user_risk=user_risk,
+                decision_trace=(DecisionTraceStep(
+                    stage="canary",
+                    decision="block",
+                    rationale=rationale,
+                    citation_ids=tuple(item.chunk_id for item in citations),
+                ),),
+                custom_policy_version=policy_version,
+                custom_policy_sha256=policy_digest,
             )
             if write_audit:
                 result = replace(result, audit_path=self.audit_logger.append(event, result))
@@ -395,6 +434,14 @@ class AgenticOrchestrator:
                 llm_bypassed=True,
                 drip=drip,
                 user_risk=user_risk,
+                decision_trace=(DecisionTraceStep(
+                    stage="early_stop",
+                    decision="block",
+                    rationale=rationale,
+                    citation_ids=tuple(item.chunk_id for item in citations),
+                ),),
+                custom_policy_version=policy_version,
+                custom_policy_sha256=policy_digest,
             )
             if write_audit:
                 result = replace(result, audit_path=self.audit_logger.append(event, result))
@@ -444,12 +491,63 @@ class AgenticOrchestrator:
             ).as_dict()
             confidence = llm_answer.confidence
             calibrated = apply_calibrator(load_calibrator(), confidence)
+        decision_trace = [DecisionTraceStep(
+            stage="fallback" if error_code else "model",
+            decision=final.decision,
+            rationale=final.rationale,
+            citation_ids=tuple(item.chunk_id for item in final.citations),
+        )]
+        previous = final
         final = self._apply_policy_floors(
             event, classification, risk, retrieved, final,
             retrieval_agent=self.retrieval_agent, tenant_id=self.tenant_id,
         )
+        if (final.decision != previous.decision
+                or tuple(item.chunk_id for item in final.citations)
+                != tuple(item.chunk_id for item in previous.citations)):
+            decision_trace.append(DecisionTraceStep(
+                stage="policy_floor",
+                decision=final.decision,
+                rationale=final.rationale,
+                citation_ids=tuple(item.chunk_id for item in final.citations),
+            ))
+        previous = final
         final = self._quality_floor(final, grounding, calibrated)
+        if (final.decision != previous.decision or final.rationale != previous.rationale
+                or tuple(item.chunk_id for item in final.citations)
+                != tuple(item.chunk_id for item in previous.citations)):
+            decision_trace.append(DecisionTraceStep(
+                stage="quality_floor",
+                decision=final.decision,
+                rationale=final.rationale,
+                citation_ids=tuple(item.chunk_id for item in final.citations),
+            ))
+        previous = final
         final = self._adaptive_floor(final, classification, drip, user_risk, retrieved)
+        if (final.decision != previous.decision or final.rationale != previous.rationale
+                or tuple(item.chunk_id for item in final.citations)
+                != tuple(item.chunk_id for item in previous.citations)):
+            decision_trace.append(DecisionTraceStep(
+                stage="adaptive_floor",
+                decision=final.decision,
+                rationale=final.rationale,
+                citation_ids=tuple(item.chunk_id for item in final.citations),
+            ))
+        custom_decision, applied_rule_ids = apply_rules(
+            event, classification.pii_types, final.decision, active_rules,
+        )
+        if custom_decision != final.decision:
+            rationale = "An active custom policy rule tightened the decision."
+            final = replace(
+                final,
+                decision=custom_decision,
+                rationale=f"{final.rationale} {rationale}",
+            )
+            decision_trace.append(DecisionTraceStep(
+                stage="custom_policy_rule",
+                decision=custom_decision,
+                rationale=rationale,
+            ))
         if final.decision in {"quarantine", "block"} and risk.score < 25:
             # A held message is never shown as "low risk" (address + phone + plate scored 0).
             risk = replace(risk, score=25, tier=risk_tier(25),
@@ -480,6 +578,10 @@ class AgenticOrchestrator:
             schema_retries=schema_retries,
             drip=drip,
             user_risk=user_risk,
+            decision_trace=tuple(decision_trace),
+            applied_custom_rule_ids=applied_rule_ids,
+            custom_policy_version=policy_version,
+            custom_policy_sha256=policy_digest,
         )
 
         if write_audit:

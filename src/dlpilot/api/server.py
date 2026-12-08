@@ -369,7 +369,10 @@ def create_app(
             "enforced_decision": "allow" if monitor else result.decision,
             "review_state": "monitor_only" if monitor else result.approval_state,
             "llm_bypassed": result.llm_bypassed,
+            "custom_policy_version": result.custom_policy_version,
+            "custom_policy_sha256": result.custom_policy_sha256,
             "findings": [{"entity_type": f.entity_type, "rule_id": f.rule_id} for f in result.findings],
+            "custom_policy_rule_ids": list(result.applied_custom_rule_ids),
             "citations": [{"chunk_id": c.chunk_id} for c in result.citations],
         })
         return {
@@ -405,6 +408,9 @@ def create_app(
             "user_risk": result.user_risk,
             "drip": result.drip,
             "incident_id": result.incident_id,
+            "custom_policy_rule_ids": list(result.applied_custom_rule_ids),
+            "custom_policy_version": result.custom_policy_version,
+            "custom_policy_sha256": result.custom_policy_sha256,
             "citations": [
                 {
                     "chunk_id": item.chunk_id,

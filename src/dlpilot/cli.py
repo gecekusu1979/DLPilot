@@ -157,6 +157,8 @@ def _cmd_simulate(args: argparse.Namespace) -> int:
     Nothing is enforced or written to the audit log; the output lists only
     how many decisions would change and for which sources (no content).
     """
+    from .evaluation_history import sha256_file
+
     masker = PresidioMasker(allow_fallback=True)
 
     def build(policies: Path | None) -> AgenticOrchestrator:
@@ -199,12 +201,22 @@ def _cmd_simulate(args: argparse.Namespace) -> int:
                 "candidate_citations": [c.chunk_id for c in after.citations],
             })
     changed = sum(1 for row in changes if row["current"] != row["candidate"])
-    print(json.dumps({
+    default_policy_path = Path(__file__).resolve().parents[2] / "data" / "policies.jsonl"
+    report = {
+        "policy_sha256": {
+            "current": sha256_file(args.current_policies or default_policy_path),
+            "candidate": sha256_file(args.candidate_policies),
+        },
         "evaluated": count,
         "changed": changed,
         "transitions": dict(sorted(totals.items())),
         "items": changes,
-    }, ensure_ascii=False, indent=2))
+    }
+    rendered = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered + "\n", encoding="utf-8")
+    print(rendered)
     return 0
 
 
@@ -407,6 +419,8 @@ def build_parser() -> argparse.ArgumentParser:
     sim.add_argument("--external", action="store_true")
     sim.add_argument("--tenant-id", default=None)
     sim.add_argument("--all", action="store_true", help="List unchanged items too")
+    sim.add_argument("--output", type=Path, default=None,
+                     help="Write the privacy-safe comparison report as JSON")
 
     edm = sub.add_parser("edm-build", help="Hash a CSV of real records into an Exact Data Match index")
     edm.add_argument("csv", type=Path)

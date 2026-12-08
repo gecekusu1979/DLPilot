@@ -28,6 +28,8 @@ _FIXED: dict[str, str] = {
         "İç yazışmadaki IBAN, doğrulanmış ve onaylı bir ödeme akışı gerektirir.",
     "The decision could not be validated; analyst review is required.":
         "Karar doğrulanamadı; analist incelemesi gerekiyor.",
+    "An active custom policy rule tightened the decision.":
+        "Yayımlanmış özel bir kurum kuralı kararı sıkılaştırdı.",
 }
 _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"Internal IBAN payroll workflow is not authorized for sender role '([^']*)'; analyst review required\."),

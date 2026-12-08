@@ -4,10 +4,10 @@ DLPilot, Türkçe kurumsal e-postalarda hassas veri sızıntısı riskini azaltm
 
 ## Proje ekibi
 
-| Ad soyad | Öğrenci numarası | Telefon | E-posta |
-|---|---:|---|---|
-| Hüseyin Ayhan | 2526006063 | 0 530 646 24 42 | [ayhan43huseyin@gmail.com](mailto:ayhan43huseyin@gmail.com) |
-| Berkay Kaya | 2526006071 | 0 533 509 52 00 | [berkyky@gmail.com](mailto:berkyky@gmail.com) |
+| Ad soyad |
+|---|
+| Hüseyin Ayhan |
+| Berkay Kaya |
 
 ## Proje dosyaları
 
@@ -45,6 +45,10 @@ Agentic RAG akışı model çağrısından önce maskeleme yapacak biçimde tasa
 - **gitleaks kuralları:** `src/dlpilot/privacy/gitleaks_rules.py` + `rules/gitleaks.toml` (MIT, 216 kural), kurum allowlist'i (`DLPILOT_SECRET_ALLOWLIST`), CLI `--sarif`.
 - **Dolaylı enjeksiyon:** `agents/injection_detector.py` — yazar / alıntı / ek kanallarının ayrı puanlanması; isteğe bağlı DeBERTa/Prompt Guard sınıflandırıcısı (`DLPILOT_INJECTION_MODEL`).
 - **Dedektör dökümü ve izleme modu:** `/v1/inspect` yanıtında `detectors` alanı, `"mode": "monitor"`; CLI `dlpilot simulate` ile politika simülasyonu.
+- **Karar izi:** `AgenticResult.decision_trace` ve arayüzdeki **Karar nasıl oluştu?** bölümü, bulguların ve karar aşamalarının hangi sonuca yol açtığını gösterir.
+- **Politika kural yönetimi ve sürümleri:** `src/dlpilot/policy/rules.py` — koşullu kurallar, çakışma denetimi, etkinleştirme, sürüm geçmişi ve geri alma. Kurallar mevcut kararı yalnızca sıkılaştırabilir.
+- **Politika değişikliği simülatörü:** `src/dlpilot/policy/simulation.py` — aday kuralı sentetik test kümesinde mevcut sürümle karşılaştırır; değişikliklerde regresyon denetimini yeniden çalıştırır. Simülasyon tek başına etkin politikayı değiştirmez.
+- **Yanlış pozitif istatistikleri:** Değerlendirme ekranında kural bazında analist geri bildirimini toplu gösterir; politika kendiliğinden değiştirilmez.
 - **Harici değerlendirme:** `scripts/evaluate_external.py` (Türkçe PII/injection setleri, F2, yanlış pozitif tuzak seti) ve `scripts/run_p0_evaluation.ps1`.
 - **Gerekçeli geçiş ve yanlış alarm bildirimi:** `src/dlpilot/feedback.py` — `/v1/events/{id}/override`, `/false-positive`, `dlpilot feedback`.
 - **Takma ad, kısmi maske, şifreli eşleme, Türkçe ek onarımı:** `privacy/pseudonymize.py`, `privacy/turkish_suffix.py`, `/v1/unmask`.
@@ -63,9 +67,16 @@ Agentic RAG akışı model çağrısından önce maskeleme yapacak biçimde tasa
 - **Zamana yayılan sızıntı ve kullanıcı riski (isteğe bağlı):** `agents/drip.py` (`DLPILOT_DRIP=1`), `agents/user_risk.py` (`DLPILOT_USER_RISK=1`).
 - **Kanarya kayıtlar:** `privacy/edm.py`, `dlpilot canary-generate` — eşleşmede engel, risk 100 ve KVKK 72 saat kaydı.
 - **MCP ağ geçidi:** `integrations/mcp_gateway.py`, `dlpilot mcp-gateway -- <sunucu komutu>`.
+- **Gmail Chrome uzantısı:** `src/dlpilot/integrations/gmail_extension/` — Gmail web taslaklarını göndermeden önce DLPilot API'sinde denetler; kurulum ve sınırlamalar aşağıda.
 - **CPU karar motoru:** `models/cpu_model.py` (indirmesiz scikit-learn modeli, `--engine cpu`, `dlpilot cpu-train`), `models/cpu_llm.py` (isteğe bağlı küçük LLM, `cpu-llm` extra'sı, yoksa kural motoruna düşer).
 - **Arayüz:** açılış introsu (`ui/intro.py`, `DLPILOT_INTRO=0` kapatır), Türkçe/English ve Sistem/Açık/Koyu tema (`ui/strings.py`, `ui/theme.py`, `i18n.py`), `DLPilot_Baslat.bat`.
 - **Bildirim etkisi deneyi:** `scripts/build_notification_study.py` (deney paketi ve `--score`; gerçek katılımcı verisi yok).
+
+## Yeni özelliklere arayüzden erişim
+
+- **Karar açıklaması:** *1. E-posta / Dosya Denetimi* bölümünde bir taramayı çalıştırdıktan sonra sonuçtaki **Karar nasıl oluştu?** alanını açın.
+- **Regresyon simülasyonu, kural oluşturucu ve sürümler:** *5. Değerlendirme ve Metrikler* bölümünde **Politika Değişikliği Simülatörü** ve **Kural Oluşturucu ve Sürümler** alanlarını kullanın. Simülasyon aday politikayı test eder; yayımlama ayrı bir işlemdir.
+- **Yanlış pozitif istatistikleri:** Aynı değerlendirme bölümündeki kural istatistiklerinde analist bildirimlerini inceleyin.
 
 ## Veri ve gizlilik
 
@@ -73,7 +84,19 @@ Agentic RAG akışı model çağrısından önce maskeleme yapacak biçimde tasa
 - Eğitim/test ayrımı şablon ailesine göre yapılır. Sabit ayrımda 737 ileti / 73 aile eğitimde, 263 ileti / 26 görülmemiş aile testtedir; aile kesişimi sıfırdır.
 - TCKN, IBAN ve kart değerleri sentetik olarak üretilir ve gerçek kişilerle eşleştirilmez.
 - Bulut modeli sağlayıcıya veri gönderir. Bulut değerlendirmeleri sentetik veriyle yürütülmelidir; tespit edilmeyen hassas verilerin kalabileceği göz önünde bulundurulmalıdır.
+- Gmail Chrome uzantısı konu, ileti gövdesi ve alıcıları yapılandırılmış DLPilot API'sine gönderir; `/v1/inspect` denetim kaydı varsayılan olarak açıktır.
 - Bu prototip hukuki danışmanlık veya üretim ortamı DLP çözümü değildir.
+
+## Lisans
+
+DLPilot kaynak kodu **GNU General Public License v3.0 only (GPL-3.0-only)** ile lisanslanır; tam metin için [LICENSE](LICENSE) dosyasına bakın. Üçüncü taraf bileşenler, kurallar ve isteğe bağlı modeller kendi lisanslarına tabi olabilir; ayrıntılar [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) içindedir.
+
+## Güvenlik
+
+- Güvenlik açığı bildirimleri için [SECURITY.md](SECURITY.md) yönergesini kullanın; hassas ayrıntıları herkese açık issue veya tartışmalara yazmayın.
+- `DLPILOT_API_KEY` tanımlı değilse REST API anahtar doğrulaması yapmaz. API'yi ağda erişilebilir kılmadan önce anahtarı ayarlayın ve uzak bağlantılarda HTTPS kullanın.
+- Gmail Chrome uzantısı yalnızca istemci tarafında ek bir denetimdir; kurum çapında veya atlatılamaz bir güvenlik sınırı değildir.
+- GitHub Actions, Python/API/UI bağımlılıklarını `pip-audit` ile denetler; Dependabot Python paketleri ve Actions güncellemeleri için PR açabilir.
 
 ## Kurulum
 
@@ -85,7 +108,7 @@ python -m venv $env:USERPROFILE\.venvs\dlpilot
 pip install -e ".[rag,ui,api,evaluation]"
 ```
 
-Yalnızca yerel tespit ve baseline geliştirmek için `pip install -e .` yeterlidir. REST API ve Outlook deneme sunucusu `api` extra'sını (FastAPI, uvicorn), sertifika üretimi ve şifreli eşleme `crypto` extra'sını ister. Kişi adı tanıma için ayrıca `pip install -e ".[person-ner]"` ve `python -m spacy download en_core_web_sm` gerekir. SpaCy modeli yerel çalışır.
+Yalnızca yerel tespit ve baseline geliştirmek için `pip install -e .` yeterlidir. REST API (Outlook ve Gmail entegrasyonlarının kullandığı sunucu) ve Outlook deneme sunucusu `api` extra'sını (FastAPI, uvicorn), sertifika üretimi ve şifreli eşleme `crypto` extra'sını ister. Kişi adı tanıma için ayrıca `pip install -e ".[person-ner]"` ve `python -m spacy download en_core_web_sm` gerekir. SpaCy modeli yerel çalışır.
 
 ## Kullanım
 
@@ -135,9 +158,9 @@ src/dlpilot/
   privacy/            Tespit, maskeleme, takma ad, EDM/kanarya, kart, özlük, ticari sır
   io/                 Dosya/e-posta/arşiv ayrıştırıcı, gizlilik etiketi
   models/             Ollama, bulut, CPU (scikit-learn) ve CPU LLM sağlayıcıları
-  policy/             Politika deposu ve arama
+  policy/             Politika deposu ve arama, kural sürümleri ve simülasyon
   api/                REST API
-  integrations/       SMTP filtresi, LiteLLM guardrail, MCP ağ geçidi, Outlook eklentisi ve paketi
+  integrations/       SMTP filtresi, LiteLLM guardrail, MCP ağ geçidi, Outlook ve Gmail eklentileri
   ui/                 Streamlit arayüzü, tema, dil sözlüğü, intro
 tests/                Otomatik testler
 reports/              Yöntem, deney notları ve ekran görüntüleri
@@ -151,10 +174,17 @@ yedek/                Son değişikliklerden önceki dosya kopyaları
 ```powershell
 $env:PYTHONPATH = "src"
 python -m pytest tests
+node --test tests/gmail_extension_core.test.cjs
 ```
 
-8 Aralık 2026 itibarıyla 344 test geçer; red-team kapısı `python scripts/redteam.py` ile çalıştırılır. Prompt enjeksiyonu test vektörleri `data/prompt_injection_cases.jsonl` içindedir. Presidio kurulu değilse buna bağlı testler ve tanıyıcılar devre dışı kalabilir; maskeleme ölçüm çıktısında kullanılan algılayıcı modu kontrol edilmelidir.
+Python testleri `pytest` ile, Gmail uzantısının karar/URL yardımcıları Node.js'in yerleşik test çalıştırıcısıyla sınanır. Red-team kapısı `python scripts/redteam.py` ile çalıştırılır. Prompt enjeksiyonu test vektörleri `data/prompt_injection_cases.jsonl` içindedir. Presidio kurulu değilse buna bağlı testler ve tanıyıcılar devre dışı kalabilir; maskeleme ölçüm çıktısında kullanılan algılayıcı modu kontrol edilmelidir.
 
 ## Outlook eklentisi (deneysel)
 
 `src/dlpilot/integrations/outlook_addin/` altında Smart Alerts (`OnMessageSend`) tabanlı bir Outlook eklentisi var. `dlpilot outlook-package --url https://<sunucu>` kurulabilir zip paketini (`dist/DLPilot-Outlook-Eklenti.zip`, içinde Türkçe/İngilizce `KURULUM.md`) üretir; `dlpilot outlook-serve` eklentiyi ve API'yi https://localhost:8443 adresinde sunar, `test_harness.html` sayfası eklentiyi Outlook olmadan dener. Ayrıntılar: [outlook_addin/README.md](src/dlpilot/integrations/outlook_addin/README.md) ve KULLANIM.md bölüm 12. **Gerçek Outlook'ta denenmedi.**
+
+## Gmail eklentisi (Chrome, deneysel)
+
+`src/dlpilot/integrations/gmail_extension/` klasörünü `chrome://extensions` → **Geliştirici modu** → **Paketlenmemiş öğe yükle** ile ekleyin. Uzantı simgesinden API adresini, uzak sunucularda API anahtarını ve kurum içi e-posta alan adlarını ayarlayın. Yerel deneme için `http://localhost:8000`; uzak API için HTTPS ve `DLPILOT_API_KEY` gerekir. Gmail web'de Gönder veya Ctrl/Command+Enter öncesinde tarama yapılır: yalnızca `allow` kararı gönderime izin verir ve kullanıcıdan ikinci onay istenir; diğer kararlar ve API hataları gönderimi durdurur. Maskeli önizleme taslağa otomatik uygulanmaz; metin elle kopyalanıp yapıştırılır. Ayrıntılar: [Gmail uzantısı README'si](src/dlpilot/integrations/gmail_extension/README.md).
+
+Bu, tarayıcı tarafında çalışan deneysel bir korumadır; Gmail mobil uygulamasını, diğer istemcileri veya uzantının devre dışı bırakılmasını kapsamaz ve yönetici düzeyinde atlatılamaz DLP olarak değerlendirilmemelidir. Gerçek Gmail hesabında henüz denenmemiştir.

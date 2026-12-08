@@ -5,16 +5,65 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DLPilot Outlook eklentisi — deneme sayfası</title>
   <style>
-    body { font-family: "Segoe UI", system-ui, sans-serif; margin: 24px; max-width: 760px; color: #1b1b1f; }
-    h1 { font-size: 20px; } label { display: block; margin-top: 12px; font-weight: 600; }
-    input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }
-    textarea { min-height: 110px; } button { margin-top: 12px; padding: 8px 16px; font: inherit; cursor: pointer; }
-    .send { background: #0f6cbd; color: #fff; border: 0; border-radius: 4px; }
+    :root {
+      color-scheme: light;
+      --dp-paper: #F5F4F2;
+      --dp-sheet: #FFFFFF;
+      --dp-ink: #0C0E14;
+      --dp-text: #3D4552;
+      --dp-graphite: #646D7A;
+      --dp-rule: #E6E3DF;
+      --dp-accent: #CF2E2E;
+      --dp-accent-soft: rgba(207, 46, 46, .08);
+      --dp-accent-strong: #CF2E2E;
+      --dp-allow: #17824F;
+      --dp-allow-text: #12663F;
+      --dp-mask: #B36B00;
+      --dp-mask-text: #8A5200;
+      --dp-block: #CF2E2E;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --dp-paper: #111318;
+        --dp-sheet: #1B1E26;
+        --dp-ink: #ECEBE8;
+        --dp-text: #C9CDD4;
+        --dp-graphite: #A3ACB8;
+        --dp-rule: #2F3440;
+        --dp-accent: #F06464;
+        --dp-accent-soft: rgba(240, 100, 100, .14);
+        --dp-allow: #4CC98C;
+        --dp-allow-text: #4CC98C;
+        --dp-mask: #F0A93B;
+        --dp-mask-text: #F0A93B;
+        --dp-block: #F06464;
+      }
+    }
+    body { font-family: "Segoe UI", system-ui, sans-serif; margin: 24px; max-width: 760px; color: var(--dp-text); background: var(--dp-paper); }
+    h1 { font-family: inherit; font-size: 24px; font-weight: 700; color: var(--dp-ink); }
+    label { display: block; margin-top: 12px; font-weight: 600; color: var(--dp-ink); }
+    input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; color: var(--dp-ink); background: var(--dp-sheet); border: 1px solid var(--dp-rule); border-radius: 4px; cursor: text; caret-color: var(--dp-accent); }
+    input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--dp-accent); outline-offset: 2px; }
+    textarea { min-height: 110px; }
+    button { margin-top: 12px; padding: 8px 16px; font: inherit; cursor: pointer; color: var(--dp-ink); background: var(--dp-sheet); border: 1px solid var(--dp-rule); border-radius: 4px; }
+    button:hover:not(:disabled) { border-color: var(--dp-accent); color: var(--dp-accent); background: var(--dp-accent-soft); }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    .send { background: var(--dp-accent-strong); color: #fff; border-color: var(--dp-accent-strong); }
+    .send:hover:not(:disabled) { background: #B82424; color: #fff; }
     #alert { margin-top: 16px; padding: 12px; border-radius: 6px; display: none; white-space: pre-wrap; }
-    #alert.block { display: block; background: #fde7e9; border: 1px solid #c50f1f; }
-    #alert.allow { display: block; background: #dff6dd; border: 1px solid #107c10; }
-    .note { color: #555; font-size: 13px; }
-    fieldset { margin-top: 16px; }
+    #alert.block { display: block; color: var(--dp-ink); background: var(--dp-accent-soft); border: 1px solid var(--dp-block); }
+    #alert.allow { display: block; color: var(--dp-ink); background: var(--dp-sheet); border: 1px solid var(--dp-allow); }
+    .note { color: var(--dp-graphite); font-size: 12px; }
+    fieldset { margin-top: 16px; border: 1px solid var(--dp-rule); border-radius: 8px; }
+    legend { color: var(--dp-ink); font-weight: 600; }
+    #redactionLab { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--dp-rule); }
+    #redactionLab h2 { margin: 0; color: var(--dp-ink); font-size: 16px; }
+    #redactionStatus { min-height: 1.4em; }
+    #redactionStatus.success { color: var(--dp-allow-text); }
+    #redactionStatus.warning { color: var(--dp-mask-text); }
+    #redactionStatus.error { color: var(--dp-block); }
+    #redactionPreview[hidden] { display: none; }
   </style>
   <script>
   /* A stand-in for the parts of Office.js that launchevent.js uses, so the real
@@ -37,11 +86,11 @@
       context: { mailbox: {
         userProfile: { emailAddress: "deneme.kullanici@kurum.local" },
         item: {
-          subject: { getAsync: function (cb) { cb(ok(document.getElementById("subject").value)); } },
-          body: { getAsync: function (type, cb) { cb(ok(document.getElementById("body").value)); } },
-          to: { getAsync: function (cb) { cb(ok(recipients("to"))); } },
-          cc: { getAsync: function (cb) { cb(ok([])); } },
-          bcc: { getAsync: function (cb) { cb(ok([])); } },
+          subject: { getAsync: function (options, cb) { cb(ok(document.getElementById("subject").value)); } },
+          body: { getAsync: function (type, options, cb) { cb(ok(document.getElementById("body").value)); } },
+          to: { getAsync: function (options, cb) { cb(ok(recipients("to"))); } },
+          cc: { getAsync: function (options, cb) { cb(ok([])); } },
+          bcc: { getAsync: function (options, cb) { cb(ok([])); } },
           sessionData: {
             getAsync: function (key, cb) { cb(ok(session[key] || "")); },
             setAsync: function (key, value, cb) { session[key] = value; cb && cb(ok(null)); }
@@ -51,6 +100,7 @@
     };
   })();
   </script>
+  <script src="dlpilot-cursor.js" defer></script>
   <script src="launchevent.js"></script>
 </head>
 <body>
@@ -76,6 +126,23 @@
     <button id="fp" type="button">Yanlış pozitif bildir</button>
     <p id="paneStatus" class="note"></p>
   </fieldset>
+
+  <section id="redactionLab" aria-labelledby="redactionTitle">
+    <h2 id="redactionTitle">Maskeli önizleme denemesi</h2>
+    <p class="note">Outlook olmadan çalışır. Taslak ya da gerçek e-posta değiştirilmez/gönderilmez.
+      Yukarıdaki örnek konu ve ileti gövdesini maskeleyip yeniden tarar.</p>
+    <button class="send" id="createRedactionPreview" type="button">Maskeli önizleme oluştur</button>
+    <div id="redactionPreview" hidden>
+      <label for="previewSubject">Maskelenmiş konu</label>
+      <input id="previewSubject" type="text">
+      <label for="previewBody">Maskelenmiş ileti gövdesi</label>
+      <textarea id="previewBody"></textarea>
+      <button id="rescanPreview" type="button" disabled>Düzenlemeyi yeniden tara</button>
+      <button id="copyPreviewSubject" type="button" disabled>Temiz konuyu kopyala</button>
+      <button id="copyPreviewBody" type="button" disabled>Temiz gövdeyi kopyala</button>
+    </div>
+    <p id="redactionStatus" class="note" role="status" aria-live="polite"></p>
+  </section>
 
   <script>
   var lastEvent = null;
@@ -107,12 +174,216 @@
     });
   };
   function post(path, body) {
-    return fetch(DLPILOT_API + path, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body) }).then(function (r) {
-        return r.json().then(function (d) { if (!r.ok) { throw new Error(d.detail || ("HTTP " + r.status)); } return d; });
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer;
+    var request;
+    try {
+      request = fetch(DLPILOT_API + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: controller ? controller.signal : undefined
+      }).then(function (response) {
+        return response.json().then(function (data) {
+          if (!response.ok) { throw new Error(data.detail || ("HTTP " + response.status)); }
+          return data;
+        });
       });
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    var timeout = new Promise(function (resolve, reject) {
+      timer = setTimeout(function () {
+        if (controller) { controller.abort(); }
+        reject(new Error("DLPilot yanıt vermedi (10 sn zaman aşımı)."));
+      }, 10000);
+    });
+    return Promise.race([request, timeout]).then(function (data) {
+      clearTimeout(timer);
+      return data;
+    }, function (error) {
+      clearTimeout(timer);
+      throw error;
+    });
   }
   function current() { return JSON.parse(Office._session.dlpilotEvent || "{}"); }
+  var previewBusy = false;
+  var previewReady = false;
+  var cleanPreviewText = null;
+  var cleanPreviewRecipients = null;
+
+  function previewContent() {
+    return document.getElementById("previewSubject").value + "\n" +
+      document.getElementById("previewBody").value;
+  }
+
+  function previewRecipients() {
+    return document.getElementById("to").value.split(/[;,]/).map(function (address) {
+      return address.trim();
+    }).filter(Boolean);
+  }
+
+  function recipientKey(recipients) {
+    return recipients.map(function (address) { return address.toLowerCase(); }).join(",");
+  }
+
+  function hasExternalRecipient(recipients) {
+    return recipients.some(function (address) {
+      var domain = address.split("@").pop().toLowerCase();
+      return ["kurum.local", "dlpilot.example"].indexOf(domain) < 0;
+    });
+  }
+
+  function setPreviewStatus(text, state) {
+    var status = document.getElementById("redactionStatus");
+    status.textContent = text;
+    status.className = "note" + (state ? " " + state : "");
+  }
+
+  function updatePreviewControls() {
+    var content = previewContent();
+    var clean = !previewBusy && cleanPreviewText !== null &&
+      cleanPreviewText === content &&
+      cleanPreviewRecipients === recipientKey(previewRecipients());
+    document.getElementById("createRedactionPreview").disabled = previewBusy;
+    document.getElementById("rescanPreview").disabled = previewBusy || !previewReady;
+    document.getElementById("copyPreviewSubject").disabled = !clean ||
+      !document.getElementById("previewSubject").value.trim();
+    document.getElementById("copyPreviewBody").disabled = !clean ||
+      !document.getElementById("previewBody").value.trim();
+    ["to", "subject", "body", "send"].forEach(function (id) {
+      document.getElementById(id).disabled = previewBusy;
+    });
+  }
+
+  function invalidatePreview() {
+    cleanPreviewText = null;
+    cleanPreviewRecipients = null;
+    if (previewReady && !previewBusy) {
+      setPreviewStatus("Metin veya alıcı değişti. Yeniden taramadan kopyalama yapılamaz.", "warning");
+    }
+    updatePreviewControls();
+  }
+
+  function maskPreviewText(text) {
+    if (!text) { return Promise.resolve(""); }
+    return post("/v1/mask", { content: text, mode: "placeholder" }).then(function (result) {
+      if (typeof result.masked_content !== "string") {
+        throw new Error("Maskeleme yanıtında önizleme bulunamadı.");
+      }
+      return result.masked_content;
+    });
+  }
+
+  function rescanPreview() {
+    if (previewBusy || !previewReady) { return Promise.resolve(); }
+    var content = previewContent();
+    var recipients = previewRecipients();
+    var recipientsAtScan = recipientKey(recipients);
+    if (!content.trim()) {
+      setPreviewStatus("Taranacak konu veya ileti gövdesi bulunamadı.", "error");
+      return Promise.resolve();
+    }
+    if (content.length > 200000) {
+      setPreviewStatus("İleti 200.000 karakter sınırını aşıyor; içerik kesilerek taranmayacak.", "error");
+      return Promise.resolve();
+    }
+
+    previewBusy = true;
+    cleanPreviewText = null;
+    cleanPreviewRecipients = null;
+    setPreviewStatus("Düzenlenmiş metin DLPilot tarafından taranıyor…");
+    updatePreviewControls();
+    return post("/v1/inspect", {
+      content: content,
+      channel: "email",
+      sender: "deneme.kullanici@kurum.local",
+      recipient: recipients.join(", ").slice(0, 256) || "unspecified",
+      recipient_external: hasExternalRecipient(recipients),
+      mode: "enforce"
+    }).then(function (result) {
+      if (content !== previewContent() || recipientsAtScan !== recipientKey(previewRecipients())) {
+        setPreviewStatus("Tarama sırasında metin veya alıcı değişti. Son hâlini yeniden tarayın.", "warning");
+        return;
+      }
+      if (result.decision === "allow") {
+        cleanPreviewText = content;
+        cleanPreviewRecipients = recipientsAtScan;
+        setPreviewStatus("Temiz: DLPilot yeniden taramada engelleyici bulgu saptamadı. " +
+          "Metni yukarıdaki deneme formuna kendiniz yapıştırabilirsiniz.", "success");
+      } else {
+        setPreviewStatus("İleti hâlâ güvenli değil (" + (result.decision || "karar yok") +
+          "). Önizlemeyi düzenleyip yeniden tarayın.", "warning");
+      }
+    }).catch(function (error) {
+      setPreviewStatus("Yeniden tarama başarısız: " + error.message, "error");
+    }).then(function () {
+      previewBusy = false;
+      updatePreviewControls();
+    });
+  }
+
+  function createRedactionPreview() {
+    if (previewBusy) { return; }
+    var subject = document.getElementById("subject").value;
+    var body = document.getElementById("body").value;
+    if (!subject.trim() && !body.trim()) {
+      setPreviewStatus("Taranacak konu veya ileti gövdesi girin.", "error");
+      return;
+    }
+    if ((subject + "\n" + body).length > 200000) {
+      setPreviewStatus("İleti 200.000 karakter sınırını aşıyor; içerik kesilerek taranmayacak.", "error");
+      return;
+    }
+
+    previewBusy = true;
+    previewReady = false;
+    cleanPreviewText = null;
+    cleanPreviewRecipients = null;
+    document.getElementById("redactionPreview").hidden = true;
+    setPreviewStatus("Konu ve ileti gövdesi maskeleniyor…");
+    updatePreviewControls();
+    Promise.all([maskPreviewText(subject), maskPreviewText(body)]).then(function (masked) {
+      document.getElementById("previewSubject").value = masked[0];
+      document.getElementById("previewBody").value = masked[1];
+      document.getElementById("redactionPreview").hidden = false;
+      previewReady = true;
+      previewBusy = false;
+      updatePreviewControls();
+      return rescanPreview();
+    }).catch(function (error) {
+      previewBusy = false;
+      previewReady = false;
+      updatePreviewControls();
+      setPreviewStatus("Maskeli önizleme oluşturulamadı: " + error.message, "error");
+    });
+  }
+
+  function copyPreview(id) {
+    var content = previewContent();
+    if (cleanPreviewText !== content ||
+        cleanPreviewRecipients !== recipientKey(previewRecipients())) {
+      return;
+    }
+    var field = document.getElementById(id);
+    var message = id === "previewSubject"
+      ? "Temiz konu kopyalandı; deneme formunun konu alanına yapıştırın."
+      : "Temiz gövde kopyalandı; deneme formunun ileti alanına yapıştırın.";
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(field.value).then(function () {
+        setPreviewStatus(message, "success");
+      }).catch(function () {
+        field.focus();
+        field.select();
+        setPreviewStatus("Metin seçildi; Ctrl+C ile kopyalayın.", "warning");
+      });
+    } else {
+      field.focus();
+      field.select();
+      setPreviewStatus("Metin seçildi; Ctrl+C ile kopyalayın.", "warning");
+    }
+  }
+
   document.getElementById("override").onclick = function () {
     var ev = current();
     post("/v1/events/" + encodeURIComponent(ev.event_id) + "/override",
@@ -129,6 +400,14 @@
       .then(function () { document.getElementById("paneStatus").textContent = "Yanlış pozitif bildirimi analiste iletildi."; })
       .catch(function (e) { document.getElementById("paneStatus").textContent = "Bildirilemedi: " + e.message; });
   };
+  document.getElementById("createRedactionPreview").onclick = createRedactionPreview;
+  document.getElementById("rescanPreview").onclick = rescanPreview;
+  document.getElementById("previewSubject").addEventListener("input", invalidatePreview);
+  document.getElementById("previewBody").addEventListener("input", invalidatePreview);
+  document.getElementById("to").addEventListener("input", invalidatePreview);
+  document.getElementById("copyPreviewSubject").onclick = function () { copyPreview("previewSubject"); };
+  document.getElementById("copyPreviewBody").onclick = function () { copyPreview("previewBody"); };
+  updatePreviewControls();
   </script>
 </body>
 </html>

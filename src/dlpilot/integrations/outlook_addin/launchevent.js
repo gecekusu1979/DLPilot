@@ -32,18 +32,45 @@ function getAsyncValue(fn) {
   });
 }
 
-function collectMessage() {
-  var item = Office.context.mailbox.item;
-  return Promise.all([
-    getAsyncValue(function (cb) { item.body.getAsync(Office.CoercionType.Text, cb); }),
-    getAsyncValue(function (cb) { item.to.getAsync(cb); }),
-    getAsyncValue(function (cb) { item.cc.getAsync(cb); }),
-    getAsyncValue(function (cb) { item.bcc.getAsync(cb); }),
-    getAsyncValue(function (cb) { item.subject.getAsync(cb); }),
-  ]).then(function (v) {
-    var recipients = [].concat(v[1] || [], v[2] || [], v[3] || []).map(function (r) { return r.emailAddress; });
-    return { body: v[0] || "", subject: v[4] || "", recipients: recipients };
+function traceStage(id, stage) {
+  if (typeof fetch !== "function") {
+    console.warn("DLPilot tanılama isteği bu çalışma zamanında desteklenmiyor.");
+    return;
+  }
+  fetch(DLPILOT_API + "/health?outlook_diag=" + encodeURIComponent(id + ":" + stage), {
+    cache: "no-store",
+  }).catch(function (err) {
+    console.error("DLPilot tanılama kaydı gönderilemedi", err);
   });
+}
+
+function collectMessage(item, event, setStage) {
+  var message = { body: "", subject: "", recipients: [] };
+  setStage("ileti gövdesi okunurken");
+  return getAsyncValue(function (cb) {
+    item.body.getAsync(Office.CoercionType.Text, { asyncContext: event }, cb);
+  })
+    .then(function (body) {
+      message.body = body || "";
+      setStage("Kime alanı okunurken");
+      return getAsyncValue(function (cb) { item.to.getAsync({ asyncContext: event }, cb); });
+    }).then(function (to) {
+      message.recipients = message.recipients.concat(to || []);
+      setStage("Bilgi alanı okunurken");
+      return getAsyncValue(function (cb) { item.cc.getAsync({ asyncContext: event }, cb); });
+    }).then(function (cc) {
+      message.recipients = message.recipients.concat(cc || []);
+      setStage("Gizli bilgi alanı okunurken");
+      return getAsyncValue(function (cb) { item.bcc.getAsync({ asyncContext: event }, cb); });
+    }).then(function (bcc) {
+      message.recipients = message.recipients.concat(bcc || []);
+      setStage("Konu alanı okunurken");
+      return getAsyncValue(function (cb) { item.subject.getAsync({ asyncContext: event }, cb); });
+    }).then(function (subject) {
+      message.subject = subject || "";
+      message.recipients = message.recipients.map(function (r) { return r.emailAddress; });
+      return message;
+    });
 }
 
 function isExternal(recipients) {
@@ -63,17 +90,62 @@ function policyTip(res) {
 }
 
 function onMessageSendHandler(event) {
-  var item = Office.context.mailbox.item;
-  collectMessage().then(function (msg) {
+  var traceId = String(Date.now());
+  var completed = false;
+  var stage = "Outlook ileti nesnesi okunurken";
+  var watchdog = setTimeout(function () {
+    complete({
+      allowEvent: false,
+      errorMessage: "DLPilot denetimi zaman aşımına uğradı (" + stage + "). Lütfen daha sonra yeniden deneyin.",
+    });
+  }, 4000);
+  function complete(options) {
+    if (completed) { return; }
+    completed = true;
+    clearTimeout(watchdog);
+    traceStage(traceId, "event-completed");
+    event.completed(options);
+  }
+
+  traceStage(traceId, "handler-start");
+  var item;
+  try {
+    item = Office.context.mailbox.item;
+  } catch (err) {
+    complete({
+      allowEvent: false,
+      errorMessage: "Outlook ileti nesnesine erişilemedi: " +
+        (err && err.message ? err.message : "Office.js hazır değil."),
+    });
+    return;
+  }
+  if (!item) {
+    complete({
+      allowEvent: false,
+      errorMessage: "Outlook ileti nesnesi henüz hazır değil. Lütfen iletiyi yeniden açın.",
+    });
+    return;
+  }
+
+  stage = "Outlook ileti alanları okunurken";
+  collectMessage(item, event, function (nextStage) {
+    stage = nextStage;
+    traceStage(traceId, nextStage);
+  }).then(function (msg) {
+    stage = "Outlook oturum bilgisi okunurken";
+    traceStage(traceId, stage);
     var payload = msg.subject + "\n" + msg.body;
     var fingerprint = dlpHash(payload + "|" + msg.recipients.join(","));
     return getAsyncValue(function (cb) { item.sessionData.getAsync("dlpilotOverride", cb); })
       .catch(function () { return ""; })
       .then(function (override) {
+        if (completed) { return null; }
         if (override && override === fingerprint) {
-          event.completed({ allowEvent: true });  // kullanıcı bu ileti için gerekçe kaydetti
+          complete({ allowEvent: true });  // kullanıcı bu ileti için gerekçe kaydetti
           return null;
         }
+        stage = "DLPilot API yanıtı beklenirken";
+        traceStage(traceId, stage);
         return fetch(DLPILOT_API + "/v1/inspect", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -93,19 +165,19 @@ function onMessageSendHandler(event) {
             fingerprint: fingerprint, actions: res.user_actions || {},
           }), function () {});
           if (STOPPING[res.decision]) {
-            event.completed({
+            complete({
               allowEvent: false,
               errorMessage: policyTip(res),
               cancelLabel: "DLPilot kararı",
               commandId: "dlpilotOpenPane",
             });
           } else {
-            event.completed({ allowEvent: true });
+            complete({ allowEvent: true });
           }
         });
       });
   }).catch(function (err) {
-    event.completed({
+    complete({
       allowEvent: false,
       errorMessage: "DLPilot denetimi yapılamadı (" + (err && err.message ? err.message : "bağlantı") +
         "). İletiyi göndermeden önce hassas veri içermediğinden emin olun.",
@@ -113,4 +185,31 @@ function onMessageSendHandler(event) {
   });
 }
 
-Office.actions.associate("onMessageSendHandler", onMessageSendHandler);
+function registerOnMessageSendHandler(traceId) {
+  if (typeof Office === "undefined" || !Office.actions ||
+      typeof Office.actions.associate !== "function") {
+    traceStage(traceId, "office-actions-unavailable");
+    return;
+  }
+  try {
+    traceStage(traceId, "registering-handler");
+    Office.actions.associate("onMessageSendHandler", onMessageSendHandler);
+    traceStage(traceId, "handler-registered");
+  } catch (err) {
+    traceStage(traceId, "handler-registration-failed");
+    console.error("DLPilot OnMessageSend işleyicisi kaydedilemedi", err);
+  }
+}
+
+var startupTraceId = String(Date.now());
+traceStage(startupTraceId, "runtime-script-executed");
+if (typeof Office === "undefined") {
+  traceStage(startupTraceId, "office-api-unavailable");
+} else if (Office.actions && typeof Office.actions.associate === "function") {
+  registerOnMessageSendHandler(startupTraceId);
+} else if (typeof Office.onReady === "function") {
+  traceStage(startupTraceId, "waiting-for-office-ready");
+  Office.onReady(function () { registerOnMessageSendHandler(startupTraceId); });
+} else {
+  traceStage(startupTraceId, "office-actions-unavailable");
+}

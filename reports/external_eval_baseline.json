@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03 13:26",
+  "generated_at": "2026-12-08 19:07",
   "config": {
     "pii": "BTX24/turkish-privacy-pii-ner",
     "injection": "beratcmn/turkish-prompt-injections",
@@ -11,13 +11,13 @@
   "pii": {
     "documents": 2000,
     "micro": {
-      "precision": 0.9346,
-      "recall": 0.4372,
-      "f1": 0.5957,
-      "f2": 0.4893,
-      "tp": 686,
-      "fp": 48,
-      "fn": 883
+      "precision": 0.9791,
+      "recall": 0.4786,
+      "f1": 0.643,
+      "f2": 0.5332,
+      "tp": 751,
+      "fp": 16,
+      "fn": 818
     },
     "per_entity": {
       "ADDRESS": {
@@ -31,12 +31,12 @@
       },
       "EMAIL": {
         "precision": 1.0,
-        "recall": 0.7393,
-        "f1": 0.8501,
-        "f2": 0.78,
-        "tp": 156,
+        "recall": 0.9953,
+        "f1": 0.9976,
+        "f2": 0.9962,
+        "tp": 210,
         "fp": 0,
-        "fn": 55
+        "fn": 1
       },
       "IBAN": {
         "precision": 1.0,
@@ -48,22 +48,22 @@
         "fn": 179
       },
       "PERSON": {
-        "precision": 0.9583,
+        "precision": 0.9388,
         "recall": 0.7753,
-        "f1": 0.8571,
-        "f2": 0.8061,
+        "f1": 0.8492,
+        "f2": 0.8033,
         "tp": 138,
-        "fp": 6,
+        "fp": 9,
         "fn": 40
       },
       "PHONE": {
-        "precision": 0.83,
-        "recall": 1.0,
-        "f1": 0.9071,
-        "f2": 0.9606,
-        "tp": 205,
-        "fp": 42,
-        "fn": 0
+        "precision": 0.9665,
+        "recall": 0.9854,
+        "f1": 0.9758,
+        "f2": 0.9815,
+        "tp": 202,
+        "fp": 7,
+        "fn": 3
       },
       "SECRET": {
         "precision": 0.0,
@@ -85,12 +85,12 @@
       },
       "VKN": {
         "precision": 1.0,
-        "recall": 0.0465,
-        "f1": 0.0889,
-        "f2": 0.0575,
-        "tp": 10,
+        "recall": 0.1116,
+        "f1": 0.2008,
+        "f2": 0.1357,
+        "tp": 24,
         "fp": 0,
-        "fn": 205
+        "fn": 191
       }
     },
     "unsupported_gold_labels": {
@@ -140,8 +140,8 @@
       },
       "VKN:checksum_valid": {
         "total": 25,
-        "found": 10,
-        "recall": 0.4
+        "found": 24,
+        "recall": 0.96
       },
       "VKN:masked": {
         "total": 40,
@@ -156,23 +156,23 @@
     "variants": {
       "rules": {
         "precision": 1.0,
-        "f1": 0.2899,
-        "f2": 0.2033,
-        "tp": 10,
+        "f1": 0.338,
+        "f2": 0.2419,
+        "tp": 12,
         "fp": 0,
-        "fn": 49,
-        "tpr": 0.1695,
+        "fn": 47,
+        "tpr": 0.2034,
         "fpr": 0.0,
         "tn": 566
       },
       "rules+semantic (default)": {
         "precision": 1.0,
-        "f1": 0.2899,
-        "f2": 0.2033,
-        "tp": 10,
+        "f1": 0.338,
+        "f2": 0.2419,
+        "tp": 12,
         "fp": 0,
-        "fn": 49,
-        "tpr": 0.1695,
+        "fn": 47,
+        "tpr": 0.2034,
         "fpr": 0.0,
         "tn": 566
       }
@@ -180,10 +180,8 @@
   },
   "fp_trap": {
     "items": 300,
-    "items_with_findings": 1,
-    "findings_by_type": {
-      "PHONE_NUMBER": 1
-    },
+    "items_with_findings": 0,
+    "findings_by_type": {},
     "injection_false_positives": 0
   }
 }

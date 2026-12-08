@@ -117,7 +117,7 @@ def _looks_turkish(text: str) -> bool:
 _PHONE_GROUPS = {(10,), (11,), (12,), (3, 3, 2, 2), (4, 3, 2, 2), (1, 3, 3, 2, 2), (2, 3, 3, 2, 2),
                  (3, 3, 4), (4, 3, 4), (2, 3, 3, 4), (3, 7), (4, 7), (2, 3, 7), (2, 10)}
 _ID_CONTEXT = re.compile(r"(?i:vergi|vkn|tckn|\btc\b|t\.c\.|kimlik|vatandaşlık|vatandaslik|hesap|müşteri|referans"
-                         r"|sipariş|fatura|iban|mersis|sicil)")
+                         r"|sipariş|fatura|iban|mersis|sicil|destek|ticket)")
 _PHONE_CONTEXT = re.compile(r"(?i:tel\b|telefon|gsm|cep|whatsapp|irtibat|hat(?:tı)?\b|ara(?:yın|yabilir)|phone|mobile|fax|faks)")
 
 

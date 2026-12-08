@@ -56,6 +56,8 @@ def test_early_stop_bypasses_llm_on_active_secret(tmp_path):
     assert result.approval_state == "pending_analyst"
     assert result.citation_valid is True
     assert any(c.chunk_id == "DLP-4" for c in result.citations)
+    assert result.decision_trace[0].stage == "early_stop"
+    assert "DLP-4" in result.decision_trace[0].citation_ids
     assert result.latency_ms == 0.0
     assert result.cost_usd == 0.0
 
@@ -85,6 +87,28 @@ def test_early_stop_bypasses_llm_on_prompt_injection(tmp_path):
     assert result.approval_state == "pending_analyst"
     assert result.citation_valid is True
     assert any(c.chunk_id == "DLP-5" for c in result.citations)
+    assert result.decision_trace[0].stage == "early_stop"
+    assert "DLP-5" in result.decision_trace[0].citation_ids
+
+
+def test_decision_trace_shows_policy_floor_after_model_fallback():
+    model = FailingModel()
+    orch = AgenticOrchestrator(
+        model=model,
+        retriever=InMemoryPolicyRetriever(),
+        masker=PresidioMasker(allow_fallback=True),
+        use_critic=False,
+        early_stop_on_high_risk=False,
+    )
+
+    result = orch.run(
+        _make_event("evt-secret-floor", "Konu: Config\nAKIA1234567890ABCDEF\nDış destek ekibine."),
+        write_audit=False,
+    )
+
+    assert result.decision == "block"
+    assert [step.stage for step in result.decision_trace] == ["fallback", "policy_floor"]
+    assert "DLP-4" in result.decision_trace[-1].citation_ids
 
 
 def test_analyst_action_updates_audit_log_and_masks_note(tmp_path):

@@ -5,77 +5,411 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DLPilot kararı</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="dlpilot-cursor.js" defer></script>
   <style>
-    body { font-family: "Segoe UI", sans-serif; font-size: 14px; margin: 12px; color: #222; }
-    h1 { font-size: 16px; margin: 0 0 8px; }
-    .decision { font-weight: 600; color: #cf2e2e; }
-    textarea { width: 100%; min-height: 80px; box-sizing: border-box; }
-    button { margin: 6px 6px 0 0; padding: 6px 10px; }
-    #status { margin-top: 10px; }
+    :root {
+      color-scheme: light;
+      --dp-paper: #F5F4F2;
+      --dp-sheet: #FFFFFF;
+      --dp-ink: #0C0E14;
+      --dp-text: #3D4552;
+      --dp-graphite: #646D7A;
+      --dp-rule: #E6E3DF;
+      --dp-accent: #CF2E2E;
+      --dp-accent-soft: rgba(207, 46, 46, .08);
+      --dp-accent-strong: #CF2E2E;
+      --dp-allow: #17824F;
+      --dp-allow-text: #12663F;
+      --dp-mask: #B36B00;
+      --dp-mask-text: #8A5200;
+      --dp-block: #CF2E2E;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --dp-paper: #111318;
+        --dp-sheet: #1B1E26;
+        --dp-ink: #ECEBE8;
+        --dp-text: #C9CDD4;
+        --dp-graphite: #A3ACB8;
+        --dp-rule: #2F3440;
+        --dp-accent: #F06464;
+        --dp-accent-soft: rgba(240, 100, 100, .14);
+        --dp-allow: #4CC98C;
+        --dp-allow-text: #4CC98C;
+        --dp-mask: #F0A93B;
+        --dp-mask-text: #F0A93B;
+        --dp-block: #F06464;
+      }
+    }
+    body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; line-height: 1.45; margin: 16px; color: var(--dp-text); background: var(--dp-paper); }
+    h1 { font-family: inherit; font-size: 18px; font-weight: 700; color: var(--dp-ink); margin: 0 0 12px; }
+    h2 { font-family: inherit; font-size: 14px; font-weight: 700; color: var(--dp-ink); margin: 22px 0 6px; }
+    p { margin: 8px 0; }
+    .decision { font-weight: 600; color: var(--dp-block); }
+    .help { color: var(--dp-graphite); }
+    label { display: block; font-weight: 600; margin: 12px 0 4px; }
+    input, textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--dp-rule); border-radius: 4px; padding: 8px; font: inherit; color: var(--dp-ink); background: var(--dp-sheet); cursor: text; caret-color: var(--dp-accent); }
+    textarea { min-height: 120px; resize: vertical; }
+    input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--dp-accent); outline-offset: 2px; }
+    button { border: 1px solid var(--dp-rule); border-radius: 4px; background: var(--dp-sheet); color: var(--dp-ink); cursor: pointer; font: inherit; margin: 6px 6px 0 0; padding: 7px 10px; }
+    button:hover:not(:disabled) { border-color: var(--dp-accent); color: var(--dp-accent); background: var(--dp-accent-soft); }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    button.primary { background: var(--dp-accent-strong); border-color: var(--dp-accent-strong); color: #fff; }
+    button.primary:hover:not(:disabled) { background: #B82424; border-color: #B82424; color: #fff; }
+    .status { min-height: 1.4em; margin-top: 8px; }
+    .status.success { color: var(--dp-allow-text); }
+    .status.warning { color: var(--dp-mask-text); }
+    .status.error { color: var(--dp-block); }
+    .divider { border: 0; border-top: 1px solid var(--dp-rule); margin: 18px 0; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <!-- DENENMEDİ: Outlook'ta sideload edilip çalıştırılmadı. -->
   <h1>DLPilot kararı</h1>
   <p>Karar: <span class="decision" id="decision">—</span></p>
   <p id="rationale">Bu ileti için henüz bir DLPilot kararı yok. Göndermeyi deneyin.</p>
-  <label for="reason">Gerekçe (geçersiz kılmak için; en az 15 karakter, maskelenerek kaydedilir)</label>
-  <textarea id="reason"></textarea>
-  <div>
-    <button id="override" disabled>Gerekçeyle gönder</button>
-    <button id="fp" disabled>Yanlış pozitif bildir</button>
-  </div>
-  <p id="status" role="status"></p>
+
+  <hr class="divider">
+  <section aria-labelledby="redactionHeading">
+    <h2 id="redactionHeading">Hassas veriyi maskele ve gözden geçir</h2>
+    <p class="help">DLPilot bir önizleme oluşturur ve yeniden tarar. Outlook taslağınız otomatik olarak değiştirilmez.</p>
+    <button class="primary" id="prepareRedaction" disabled>Maskeli önizleme oluştur</button>
+
+    <div id="redactionPreview" hidden>
+      <label for="previewSubject">Maskelenmiş konu</label>
+      <input id="previewSubject" type="text" disabled>
+      <label for="previewBody">Maskelenmiş ileti gövdesi</label>
+      <textarea id="previewBody" disabled></textarea>
+      <div>
+        <button id="rescanPreview" disabled>Düzenlemeyi yeniden tara</button>
+        <button id="copySubject" disabled>Temiz konuyu kopyala</button>
+        <button id="copyBody" disabled>Temiz gövdeyi kopyala</button>
+      </div>
+      <p class="help">Kopyaladığınız metni Outlook'ta ilgili alana kendiniz yapıştırın. Gönderim sırasında DLPilot iletiyi yeniden denetler.</p>
+      <p class="status" id="redactionStatus" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <hr class="divider">
+  <section aria-labelledby="overrideHeading">
+    <h2 id="overrideHeading">Karar incelemesi</h2>
+    <label for="reason">Gerekçe (geçersiz kılmak için; en az 15 karakter, maskelenerek kaydedilir)</label>
+    <textarea id="reason"></textarea>
+    <div>
+      <button id="override" disabled>Gerekçeyle gönder</button>
+      <button id="fp" disabled>Yanlış pozitif bildir</button>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </section>
+
   <script>
     /* global Office */
     var DLPILOT_API = "https://localhost:8000";  // launchevent.js ile aynı olmalı
+    var INTERNAL_DOMAINS = ["kurum.local", "dlpilot.example"];
     var current = null;
+    var mailboxItem = null;
+    var redactionContext = null;
+    var redactionBusy = false;
+    var previewReady = false;
+    var cleanScanText = null;
 
     function post(path, body) {
-      return fetch(DLPILOT_API + path, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-      }).then(function (r) {
-        return r.json().then(function (data) {
-          if (!r.ok) { throw new Error(data.detail || ("HTTP " + r.status)); }
-          return data;
+      var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timer;
+      var request = fetch(DLPILOT_API + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: controller ? controller.signal : undefined,
+      });
+      return new Promise(function (resolve, reject) {
+        timer = setTimeout(function () {
+          if (controller) { controller.abort(); }
+          reject(new Error("DLPilot API yanıt vermedi (10 sn zaman aşımı)."));
+        }, 10000);
+        request.then(function (response) {
+          return response.json().then(function (data) {
+            if (!response.ok) { throw new Error(data.detail || ("HTTP " + response.status)); }
+            return data;
+          });
+        }).then(function (data) {
+          clearTimeout(timer);
+          resolve(data);
+        }, function (error) {
+          clearTimeout(timer);
+          reject(error);
         });
       });
     }
 
     function say(text) { document.getElementById("status").textContent = text; }
 
-    Office.onReady(function () {
-      var item = Office.context.mailbox.item;
-      item.sessionData.getAsync("dlpilotEvent", function (res) {
-        if (res.status !== Office.AsyncResultStatus.Succeeded || !res.value) { return; }
-        current = JSON.parse(res.value);
-        document.getElementById("decision").textContent = current.decision;
-        document.getElementById("rationale").textContent = current.rationale_tr || "";
-        document.getElementById("override").disabled = !(current.actions || {}).can_override;
-        document.getElementById("fp").disabled = !(current.actions || {}).can_report_false_positive;
+    function redactionSay(text, state) {
+      var status = document.getElementById("redactionStatus");
+      status.textContent = text;
+      status.className = "status" + (state ? " " + state : "");
+    }
+
+    function readOfficeValue(read, label) {
+      return new Promise(function (resolve, reject) {
+        var completed = false;
+        var timer = setTimeout(function () {
+          completed = true;
+          reject(new Error(label + " okunurken zaman aşımı."));
+        }, 10000);
+        try {
+          read(function (result) {
+            if (completed) { return; }
+            completed = true;
+            clearTimeout(timer);
+            if (result && result.status === Office.AsyncResultStatus.Succeeded) {
+              resolve(result.value);
+            } else {
+              reject(new Error(label + " okunamadı."));
+            }
+          });
+        } catch (error) {
+          if (completed) { return; }
+          completed = true;
+          clearTimeout(timer);
+          reject(error);
+        }
       });
+    }
+
+    function recipientAddresses(value) {
+      return (value || []).map(function (recipient) {
+        return recipient && recipient.emailAddress ? recipient.emailAddress : "";
+      }).filter(Boolean);
+    }
+
+    function readOptionalRecipients(field, label) {
+      if (!field || typeof field.getAsync !== "function") { return Promise.resolve([]); }
+      return readOfficeValue(function (callback) { field.getAsync(callback); }, label);
+    }
+
+    function isExternal(recipients) {
+      return recipients.some(function (address) {
+        var domain = String(address).split("@").pop().toLowerCase();
+        return INTERNAL_DOMAINS.indexOf(domain) < 0;
+      });
+    }
+
+    function collectDraft(item) {
+      return Promise.all([
+        readOfficeValue(function (callback) {
+          item.body.getAsync(Office.CoercionType.Text, callback);
+        }, "İleti gövdesi"),
+        readOfficeValue(function (callback) { item.subject.getAsync(callback); }, "Konu"),
+        readOfficeValue(function (callback) { item.to.getAsync(callback); }, "Kime alanı"),
+        readOptionalRecipients(item.cc, "Bilgi alanı"),
+        readOptionalRecipients(item.bcc, "Gizli bilgi alanı"),
+      ]).then(function (values) {
+        var recipients = recipientAddresses(values[2])
+          .concat(recipientAddresses(values[3]), recipientAddresses(values[4]));
+        var user = "";
+        try { user = (Office.context.mailbox.userProfile || {}).emailAddress || ""; } catch (error) {}
+        return {
+          body: values[0] || "",
+          subject: values[1] || "",
+          recipients: recipients,
+          sender: user || "outlook-user",
+        };
+      });
+    }
+
+    function maskText(text) {
+      if (!text) { return Promise.resolve(""); }
+      return post("/v1/mask", { content: text, mode: "placeholder" }).then(function (result) {
+        if (typeof result.masked_content !== "string") {
+          throw new Error("Maskeleme yanıtında önizleme bulunamadı.");
+        }
+        return result.masked_content;
+      });
+    }
+
+    function currentPreviewText() {
+      return document.getElementById("previewSubject").value + "\n" +
+        document.getElementById("previewBody").value;
+    }
+
+    function updateRedactionControls() {
+      var canCopy = !redactionBusy && cleanScanText !== null && cleanScanText === currentPreviewText();
+      document.getElementById("prepareRedaction").disabled = redactionBusy || !mailboxItem;
+      document.getElementById("rescanPreview").disabled = redactionBusy || !previewReady;
+      document.getElementById("previewSubject").disabled = !previewReady;
+      document.getElementById("previewBody").disabled = !previewReady;
+      document.getElementById("copySubject").disabled = !canCopy ||
+        !document.getElementById("previewSubject").value;
+      document.getElementById("copyBody").disabled = !canCopy;
+    }
+
+    function previewChanged() {
+      cleanScanText = null;
+      if (previewReady && !redactionBusy) {
+        redactionSay("Metin değişti. Kopyalamadan önce yeniden tarayın.", "warning");
+      }
+      updateRedactionControls();
+    }
+
+    function scanPreview() {
+      if (redactionBusy || !redactionContext) { return Promise.resolve(); }
+      var subject = document.getElementById("previewSubject").value;
+      var body = document.getElementById("previewBody").value;
+      var content = subject + "\n" + body;
+      if (!content.trim()) {
+        redactionSay("Taranacak konu veya ileti gövdesi bulunamadı.", "error");
+        return Promise.resolve();
+      }
+      if (content.length > 200000) {
+        redactionSay("İleti 200.000 karakter sınırını aşıyor. Kısaltıp yeniden deneyin; içerik kesilerek taranmayacak.", "error");
+        return Promise.resolve();
+      }
+
+      redactionBusy = true;
+      cleanScanText = null;
+      redactionSay("Düzenlenmiş metin DLPilot tarafından taranıyor…");
+      updateRedactionControls();
+      return post("/v1/inspect", {
+        content: content,
+        channel: "email",
+        sender: redactionContext.sender,
+        recipient: redactionContext.recipients.join(", ").slice(0, 256) || "unspecified",
+        recipient_external: isExternal(redactionContext.recipients),
+        mode: "enforce",
+      }).then(function (result) {
+        if (content !== currentPreviewText()) {
+          redactionSay("Tarama sırasında metin değişti. Son hâlini yeniden tarayın.", "warning");
+          return;
+        }
+        if (result.decision === "allow") {
+          cleanScanText = content;
+          var rationale = result.rationale_tr || result.rationale || "";
+          redactionSay("Temiz: DLPilot yeniden taramada engelleyici bulgu saptamadı." +
+            (rationale ? " " + rationale : ""), "success");
+        } else {
+          redactionSay("İleti hâlâ güvenli değil (" + (result.decision || "karar yok") +
+            "). Önizlemeyi düzenleyip yeniden tarayın.", "warning");
+        }
+      }).catch(function (error) {
+        redactionSay("Yeniden tarama başarısız: " + error.message, "error");
+      }).then(function () {
+        redactionBusy = false;
+        updateRedactionControls();
+      });
+    }
+
+    function prepareRedaction() {
+      if (redactionBusy || !mailboxItem) { return; }
+      redactionBusy = true;
+      redactionContext = null;
+      cleanScanText = null;
+      redactionSay("Taslak okunuyor ve hassas değerler maskeleniyor…");
+      updateRedactionControls();
+      collectDraft(mailboxItem).then(function (draft) {
+        if (!draft.subject.trim() && !draft.body.trim()) {
+          throw new Error("Outlook taslağında taranacak konu veya ileti gövdesi yok.");
+        }
+        if ((draft.subject + "\n" + draft.body).length > 200000) {
+          throw new Error("İleti 200.000 karakter sınırını aşıyor; içerik kesilerek taranmayacak.");
+        }
+        return Promise.all([maskText(draft.subject), maskText(draft.body)]).then(function (masked) {
+          redactionContext = draft;
+          document.getElementById("previewSubject").value = masked[0];
+          document.getElementById("previewBody").value = masked[1];
+          document.getElementById("redactionPreview").hidden = false;
+          previewReady = true;
+          redactionBusy = false;
+          updateRedactionControls();
+          return scanPreview();
+        });
+      }).catch(function (error) {
+        redactionBusy = false;
+        updateRedactionControls();
+        redactionSay("Maskeli önizleme oluşturulamadı: " + error.message, "error");
+      });
+    }
+
+    function copyPreview(id) {
+      if (cleanScanText === null || cleanScanText !== currentPreviewText()) { return; }
+      var field = document.getElementById(id);
+      var copiedMessage = id === "previewSubject"
+        ? "Temiz konu panoya kopyalandı; Outlook'taki konu alanına yapıştırın."
+        : "Temiz gövde panoya kopyalandı; Outlook'taki ileti gövdesine yapıştırın.";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(field.value).then(function () {
+          redactionSay(copiedMessage, "success");
+        }).catch(function () {
+          field.focus();
+          field.select();
+          redactionSay("Otomatik kopyalama izni yok. Metin seçildi; Ctrl+C ile kopyalayın.", "warning");
+        });
+      } else {
+        field.focus();
+        field.select();
+        redactionSay("Metin seçildi; Ctrl+C ile kopyalayın.", "warning");
+      }
+    }
+
+    Office.onReady(function () {
+      try {
+        mailboxItem = Office.context.mailbox.item || null;
+      } catch (error) {
+        mailboxItem = null;
+      }
+      updateRedactionControls();
+      if (!mailboxItem) {
+        redactionSay("Outlook ileti taslağına erişilemiyor.", "error");
+        return;
+      }
+      try {
+        mailboxItem.sessionData.getAsync("dlpilotEvent", function (result) {
+          if (!result || result.status !== Office.AsyncResultStatus.Succeeded || !result.value) { return; }
+          try {
+            current = JSON.parse(result.value);
+          } catch (error) {
+            say("Son DLPilot kararı okunamadı.");
+            return;
+          }
+          document.getElementById("decision").textContent = current.decision || "—";
+          document.getElementById("rationale").textContent = current.rationale_tr || "";
+          document.getElementById("override").disabled = !(current.actions || {}).can_override;
+          document.getElementById("fp").disabled = !(current.actions || {}).can_report_false_positive;
+        });
+      } catch (error) {
+        say("Son DLPilot kararı okunamadı.");
+      }
 
       document.getElementById("override").onclick = function () {
+        if (!current) { return; }
         var reason = document.getElementById("reason").value.trim();
         var user = (Office.context.mailbox.userProfile || {}).emailAddress || "";
         post("/v1/events/" + encodeURIComponent(current.event_id) + "/override", { justification: reason, user: user })
           .then(function () {
-            // The next send of this exact message (same text and recipients) is let through.
-            item.sessionData.setAsync("dlpilotOverride", current.fingerprint, function () {
+            mailboxItem.sessionData.setAsync("dlpilotOverride", current.fingerprint, function () {
               say("Gerekçe kaydedildi. İletiyi yeniden gönderebilirsiniz.");
             });
           })
-          .catch(function (e) { say("Kaydedilemedi: " + e.message); });
+          .catch(function (error) { say("Kaydedilemedi: " + error.message); });
       };
 
       document.getElementById("fp").onclick = function () {
+        if (!current) { return; }
         var user = (Office.context.mailbox.userProfile || {}).emailAddress || "";
         post("/v1/events/" + encodeURIComponent(current.event_id) + "/false-positive",
              { comment: document.getElementById("reason").value.trim(), user: user })
           .then(function () { say("Yanlış pozitif bildirimi analiste iletildi."); })
-          .catch(function (e) { say("Bildirilemedi: " + e.message); });
+          .catch(function (error) { say("Bildirilemedi: " + error.message); });
       };
     });
+
+    document.getElementById("prepareRedaction").onclick = prepareRedaction;
+    document.getElementById("rescanPreview").onclick = scanPreview;
+    document.getElementById("previewSubject").addEventListener("input", previewChanged);
+    document.getElementById("previewBody").addEventListener("input", previewChanged);
+    document.getElementById("copySubject").onclick = function () { copyPreview("previewSubject"); };
+    document.getElementById("copyBody").onclick = function () { copyPreview("previewBody"); };
   </script>
 </body>
 </html>

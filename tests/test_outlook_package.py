@@ -14,13 +14,15 @@ from dlpilot.integrations.outlook_package import (
 def test_package_has_files_real_addresses_and_valid_manifest(tmp_path):
     archive = build_package("https://dlp.kurum.local", tmp_path, api_url="https://api.kurum.local:8000")
     names = set(zipfile.ZipFile(archive).namelist())
-    assert {"manifest.xml", "launchevent.js", "taskpane.html", "commands.html", "KURULUM.md",
+    assert {"manifest.xml", "launchevent.js", "taskpane.html", "commands.html", "dlpilot-cursor.js", "KURULUM.md",
             "assets/icon-16.png", "assets/icon-80.png"} <= names
     with zipfile.ZipFile(archive) as zf:
         manifest = zf.read("manifest.xml").decode("utf-8")
         js = zf.read("launchevent.js").decode("utf-8")
+        cursor = zf.read("dlpilot-cursor.js").decode("utf-8")
         guide = zf.read("KURULUM.md").decode("utf-8")
         assert zf.read("assets/icon-32.png").startswith(b"\x89PNG")
+    assert "dp-cursor-ring" in cursor and "prefers-reduced-motion" in cursor
     assert "localhost:3000" not in manifest and "https://dlp.kurum.local/commands.html" in manifest
     assert 'var DLPILOT_API = "https://api.kurum.local:8000"' in js
     assert validate_manifest(manifest) == []
@@ -43,6 +45,25 @@ def test_local_server_serves_addin_and_api(tmp_path):
     assert client.get("/health").json()["status"] == "ok"
     assert "OnMessageSend" in client.get("/manifest.xml").text
     assert "onMessageSendHandler" in client.get("/test_harness.html").text
+    pane = client.get("/taskpane.html").text
+    assert "Maskeli önizleme oluştur" in pane and "Düzenlemeyi yeniden tara" in pane
+    assert "item.body.setAsync" not in pane
+    harness = client.get("/test_harness.html").text
+    assert "Maskeli önizleme denemesi" in harness and "createRedactionPreview" in harness
+    for surface in (pane, harness):
+        assert all(color in surface for color in (
+            "#F5F4F2", "#CF2E2E", "#B36B00", "#111318", "#F06464", "#4CC98C",
+        ))
+
+    original = "Kart: 4111 1111 1111 1111"
+    masked = client.post("/v1/mask", json={"content": original, "mode": "placeholder"})
+    assert masked.status_code == 200
+    assert original not in masked.json()["masked_content"]
+    rescanned = client.post("/v1/inspect", json={
+        "content": masked.json()["masked_content"], "recipient_external": True, "mode": "enforce",
+    })
+    assert rescanned.json()["decision"] == "allow"
+
     res = client.post("/v1/inspect", json={"content": "Kart: 4111 1111 1111 1111", "recipient_external": True})
     assert res.json()["decision"] == "quarantine"
 

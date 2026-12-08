@@ -65,7 +65,14 @@ def test_cli_simulate_reports_decision_changes(tmp_path, capsys):
             "source_url", "source_type", "summary_language")}
         rows.append(json.dumps(row, ensure_ascii=False))
     candidate.write_text("\n".join(rows) + "\n", encoding="utf-8")
-    code = cli.main(["simulate", str(events), "--candidate-policies", str(candidate)])
+    output = tmp_path / "policy-comparison.json"
+    code = cli.main([
+        "simulate", str(events), "--candidate-policies", str(candidate),
+        "--output", str(output),
+    ])
     out = json.loads(capsys.readouterr().out)
     assert code == 0 and out["evaluated"] == 1 and out["changed"] == 0
+    assert len(out["policy_sha256"]["current"]) == 64
+    assert len(out["policy_sha256"]["candidate"]) == 64
+    assert json.loads(output.read_text(encoding="utf-8")) == out
     assert "10000000146" not in json.dumps(out)

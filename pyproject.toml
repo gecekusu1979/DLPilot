@@ -2,6 +2,8 @@
 name = "dlpilot"
 version = "0.1.0"
 description = "DLPilot: Agentic RAG-Based Intelligent DLP Decision Support System"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
     "scikit-learn>=1.4",
@@ -38,14 +40,14 @@ cpu-llm = ["llama-cpp-python>=0.3", "huggingface_hub>=0.23"]
 dlpilot = "dlpilot.cli:main"
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-dlpilot = ["privacy/rules/*"]
+dlpilot = ["privacy/rules/*", "integrations/gmail_extension/*"]
 
 [tool.pytest.ini_options]
 # Yalnız tests/ toplanır; yedek/ ve diğer kopya klasörler test sayılmaz.

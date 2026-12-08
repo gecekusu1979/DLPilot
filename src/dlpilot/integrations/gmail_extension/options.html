@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DLPilot Gmail ayarları</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: #F5F4F2;
+      --sheet: #FFFFFF;
+      --ink: #0C0E14;
+      --text: #3D4552;
+      --muted: #596372;
+      --rule: #D8D5D1;
+      --accent: #CF2E2E;
+      --success: #12663F;
+      --warning: #805000;
+      --error: #A52626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #111318;
+        --sheet: #1B1E26;
+        --ink: #ECEBE8;
+        --text: #C9CDD4;
+        --muted: #A3ACB8;
+        --rule: #3A404C;
+        --accent: #F06464;
+        --success: #4CC98C;
+        --warning: #F0A93B;
+        --error: #F06464;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 32px 22px;
+      background: var(--paper);
+      color: var(--text);
+      font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+    }
+    h1 { margin: 0 0 8px; color: var(--ink); font-size: 23px; }
+    p { margin: 8px 0 18px; }
+    label { display: block; margin: 18px 0 6px; color: var(--ink); font-weight: 600; }
+    input, textarea {
+      display: block;
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      background: var(--sheet);
+      color: var(--ink);
+      font: inherit;
+    }
+    textarea { min-height: 84px; resize: vertical; }
+    input:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button {
+      min-height: 38px;
+      margin: 18px 8px 0 0;
+      padding: 8px 14px;
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+      background: var(--accent);
+      color: #FFFFFF;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: var(--sheet); color: var(--ink); border-color: var(--rule); }
+    button:disabled { cursor: wait; opacity: .6; }
+    .hint { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+    .status { min-height: 1.5em; margin-top: 18px; font-weight: 600; }
+    .status.success { color: var(--success); }
+    .status.warning { color: var(--warning); }
+    .status.error { color: var(--error); }
+    .notice { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>DLPilot for Gmail</h1>
+  <p>Gmail web taslağı gönderilmeden önce DLPilot API'sine gönderilir. API yanıtı izin vermedikçe gönderim uzantı içinde durdurulur.</p>
+
+  <form id="settingsForm">
+    <label for="apiBaseUrl">DLPilot API adresi</label>
+    <input id="apiBaseUrl" type="url" autocomplete="url" placeholder="http://localhost:8000" required>
+    <p class="hint">Yerel deneme için localhost kullanılabilir. Uzak sunucu HTTPS olmalı.</p>
+
+    <label for="apiKey">API anahtarı</label>
+    <input id="apiKey" type="password" autocomplete="new-password">
+    <p class="hint">Anahtar bu Chrome profilinin yerel uzantı depolamasında tutulur; Gmail sayfasındaki komut dosyası anahtara erişemez. Uzak sunucularda zorunludur.</p>
+
+    <label for="internalDomains">İç kurum alan adları</label>
+    <textarea id="internalDomains" placeholder="kurum.com&#10;alt.kurum.com"></textarea>
+    <p class="hint">Her satıra bir alan adı. Boş bırakılırsa tüm alıcılar dış alıcı kabul edilir.</p>
+
+    <button id="saveButton" type="submit">Ayarları kaydet ve sunucuyu denetle</button>
+    <button id="clearButton" class="secondary" type="button">Ayarları temizle</button>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </form>
+
+  <p class="notice">İleti içeriği yapılandırdığınız DLPilot API'sine gider. Varsayılan denetim kaydı açıktır. Bu uzantı yalnızca Chrome'daki Gmail web arayüzünü kapsar; mobil uygulamaları veya başka e-posta istemcilerini korumaz.</p>
+  <script src="core.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

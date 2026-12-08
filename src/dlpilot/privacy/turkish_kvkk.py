@@ -116,7 +116,8 @@ def scan_turkish_kvkk(text: str) -> list[Finding]:
 # VKN (tax number, checksum), MERSİS (16 digits, starts with 0), passport, plate.
 _IDENTIFIER_PATTERNS: tuple[tuple[str, str, float, re.Pattern[str], object], ...] = (
     ("TR_VKN", "tr-vkn", 0.6,
-     re.compile(r"(?<![\d\w])\d{3}[ .]?\d{3}[ .]?\d{4}(?![\d\w])"), valid_vkn),
+     re.compile(r"(?<![\d\w])(?:\d{5}[ .\-]?\d{5}|\d{3}[ .\-]?\d{3}[ .\-]?\d{4}|"
+                r"\d{3}[ .\-]\d{4}[ .\-]\d{3})(?![\d\w])"), valid_vkn),
     ("TR_MERSIS", "tr-mersis", 0.6,
      re.compile(r"(?<![\d\w])0\d{3}(?:[ .\-]?\d{4}){3}(?![\d\w])"), None),
     ("TR_PASSPORT", "tr-passport", 0.6,

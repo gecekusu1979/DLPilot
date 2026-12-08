@@ -8,12 +8,14 @@ venv/
 
 # Local runtime artefacts (may contain masked operational data)
 data/audit_log.jsonl
+data/evaluation_history.jsonl
 data/chroma/
 data/chroma-ui/
 data/quarantine/
 data/analysts.json
 data/fingerprints.json
 data/edm_index.json
+data/policy_rules.json
 
 # OS / editor
 .DS_Store

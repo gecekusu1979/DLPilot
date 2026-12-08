@@ -44,12 +44,17 @@ streamlit run src/dlpilot/ui/app.py
 - **Erken durdurma:** Gizli anahtar veya prompt enjeksiyonu görülürse model hiç çağrılmadan engellenir.
 - **Örnek ileti:** Hazır senaryolardan veya veri kümesinden bir örnek seçip metin kutusuna doldurur.
 
-## 4. Dört sekme
+## 4. Beş sekme
 
-1. **E-posta / Dosya Denetimi:** Metni yapıştırın ya da `.eml, .docx, .xlsx, .pdf, .txt…` dosyası yükleyin. Alıcıyı, "Kurum dışı alıcı" anahtarını, gönderen rolünü ve kanalı seçin. Siz yazarken hassas değerler belgede siyah şeritle kapanır; sağda kaç değer bulunduğu listelenir. "Özgün değerleri göster" yalnızca bu ekranda gösterir. **Politika kontrolünü çalıştır** ile karar alınır.
+1. **E-posta / Dosya Denetimi:** Metni yapıştırın ya da `.eml, .docx, .xlsx, .pdf, .txt…` dosyası yükleyin. Alıcıyı, "Kurum dışı alıcı" anahtarını, gönderen rolünü ve kanalı seçin. Siz yazarken hassas değerler belgede siyah şeritle kapanır; sağda kaç değer bulunduğu listelenir. "Özgün değerleri göster" yalnızca bu ekranda gösterir. **Politika kontrolünü çalıştır** ile karar alınır. Sonuçta **Karar nasıl oluştu?** bölümünü açarak tespitleri, risk sinyallerini, karar aşamalarını ve etkili politika maddelerini görebilirsiniz; hassas değerler açıklamada maskelenir.
 2. **Toplu Çoklu Dosya Tarama:** Birden çok dosyayı aynı anda tarar; karar sayılarını ve dosya bazlı tabloyu gösterir, sonucu JSON olarak indirebilirsiniz.
 3. **Analist İnceleme Kuyruğu:** Karantina / engel / inceleme kararları burada onay bekler. Kaydı seçip **Onayla** veya **Reddet**. Üstteki yeşil kutu, denetim kaydının (SHA-256 zinciri) değiştirilmediğini doğrular.
-4. **Değerlendirme ve Metrikler:** Kayıtlı deney sonuçlarını (F1, yanlış alarm oranı, zor test grupları) tablo olarak gösterir.
+4. **Denetim Günlüğü:** Karar, inceleme durumu, risk türü ve olay kimliğine göre filtreler. CSV dışa aktarımı yalnızca teknik meta verileri içerir; ileti gövdesi, gerekçe ve analist notlarını içermez.
+5. **Değerlendirme ve Metrikler:** Kayıtlı deney sonuçlarını (F1, yanlış alarm oranı, zor test grupları) tablo olarak gösterir. Yeni değerlendirme koşuları `DLPILOT_DATA_DIR` altındaki `evaluation_history.jsonl` dosyasına kaydedilir; arayüzde iki koşunun politika parmak izi, toplu metrikleri ve örnek bazlı karar değişimleri karşılaştırılabilir. **Politika Değişikliği Simülatörü** tespit türü, alıcı kapsamı ve aday kararı sentetik, şablonları ayrılmış test iletilerinde ölçer; ayarlar değişince regresyon kontrolü otomatik yenilenir, aynı ayarlar önbellekten kullanılır ve gerileme varsa uyarı gösterilir. Bu simülatör yereldir ve aktif politikayı değiştirmez.
+
+   **Kural Oluşturucu ve Sürümler** bölümünde koşul grupları oluşturabilirsiniz: bir gruptaki seçimler OR, veri türü/alıcı/rol/kanal grupları AND ile değerlendirilir. Kurallar mevcut kararı yalnızca sıkılaştırabilir; çakışan kurallar yayımlanamaz. Taslak ve geri alınacak sürüm sentetik testlerden geçer; gerileme bulunursa açık onay istenir. Yayımlama, seçilen kuralları UI, API ve CLI taramalarında etkinleştirir; geri alma, eski kuralları yeni bir sürüm olarak etkinleştirir. Etkin sürüm kimliği ve parmak izi her kararın denetim kaydına ve API yanıtına eklenir. Sürümler ve yalnızca toplu simülasyon ölçümleri `DLPILOT_POLICY_STORE` ile belirlenen dosyada (varsayılan: `DLPILOT_DATA_DIR/policy_rules.json`) tutulur; test ileti içerikleri kaydedilmez.
+
+   **Yanlış alarm geri bildirimleri** bölümü, denetim günlüğündeki bildirimleri kural ve bulgu türüne göre sayar; analistçe doğrulananları ayrıca gösterir. Geri bildirimler politikayı otomatik değiştirmez.
 
 ## 5. Sonucu okuma
 
@@ -112,7 +117,7 @@ $env:DLPILOT_TR_NER_MODEL = "akdeniz27/bert-base-turkish-cased-ner"
 
 **Güven kademesi.** TCKN, IBAN ve kart numarası yanında "TC Kimlik No", "IBAN", "kart" gibi bir anahtar kelime (300 karakter içinde) varsa bulgu *yüksek güven*, yoksa *orta güven* alır. Arayüzdeki sayım listesinde ve API'nin `detectors.findings` alanında görünür.
 
-**Yeni kimlik türleri.** Vergi kimlik no (VKN, sağlama toplamıyla), MERSİS no, pasaport no ve araç plakası; yalnızca yanında "VKN", "MERSİS", "pasaport", "plaka" gibi bir kelime varsa raporlanır. Pasaport no kurum dışına gidiyorsa karantina uygulanır.
+**Yeni kimlik türleri.** Vergi kimlik no (VKN, sağlama toplamıyla), MERSİS no, pasaport no ve araç plakası; yalnızca yanında "VKN", "MERSİS", "pasaport", "plaka" gibi bir kelime varsa raporlanır. VKN'de bitişik 10 hane, 5+5, 3+3+4 ve 3+4+3 gruplamaları desteklenir; checksum ve yakın bağlam zorunludur. Pasaport no kurum dışına gidiyorsa karantina uygulanır.
 
 **Gizli anahtar kuralları.** gitleaks'in 216 sağlayıcı kuralı (MIT) eklendi (Anthropic, Hugging Face, Shopify, Twilio...). Kapatmak için `$env:DLPILOT_GITLEAKS_RULES = "0"`. Bilinen test anahtarlarını yok saymak için her satırı bir regex olan bir dosya: `$env:DLPILOT_SECRET_ALLOWLIST = "C:\yol\allowlist.txt"`.
 
@@ -129,15 +134,17 @@ BERTurk NER (`DLPILOT_TR_NER_MODEL`) adları yalnız şu durumda raporlar: puan 
 
 **İzleme (monitor) modu.** API'de `"mode": "monitor"` gönderilirse karar hesaplanır ve denetim kaydına `monitor_only` olarak yazılır, ama uygulanmaz (`enforced_decision` hep `allow`) ve analist kuyruğuna düşmez. Yeni bir politikayı devreye almadan önce gerçek trafikte denemek için.
 
-**Politika simülasyonu.** Yeni bir politika dosyasının kararları nasıl değiştireceğini, hiçbir şey uygulamadan görmek için:
+**Politika simülasyonu.** Yeni bir politika dosyasının kararları nasıl değiştireceğini, hiçbir şey uygulamadan görmek için. Rapor yalnızca karar geçişlerini, kaynak adını ve iki politikanın SHA-256 parmak izini içerir; ileti metni denetim kaydına yazılmaz. JSON raporunu saklamak için `--output` ekleyin:
 
 ```powershell
-dlpilot simulate data\hard_test_cases.jsonl --candidate-policies yeni_politikalar.jsonl
+dlpilot simulate data\hard_test_cases.jsonl --candidate-policies yeni_politikalar.jsonl --output reports\policy-comparison.json
 ```
 
 **SARIF çıktısı.** `dlpilot scan klasor\ --sarif sonuc.sarif` bulguları (değerleri olmadan) GitHub/Azure DevOps kod taraması biçiminde yazar.
 
 **Harici değerlendirme.** `scripts/evaluate_external.py` DLPilot'u kendi sentetik verisi dışında ölçer: Hugging Face'teki Türkçe PII ve prompt injection setleri, varlık başına P/R/F1/F2 ve 300 maddelik yanlış pozitif tuzak seti. Hepsini sırayla çalıştırmak için: `.\scripts\run_p0_evaluation.ps1` (internet ve Ollama gerekir; Ollama yoksa `-SkipLLM`).
+
+**Değerlendirme geçmişi.** `python scripts/evaluate_week5.py --skip-models --hard-cases --seeds 42,101,2026` yeni bir koşu oluşturur ve toplu metriklerle test olaylarının kararlarını ekler. Ham ileti ve özgün olay kimliği saklanmaz; örnek karşılaştırması kısa SHA-256 kimlikleri kullanır. Arayüzdeki *Değerlendirme ve Metrikler* sekmesinden iki koşuyu seçerek hangi kararların düzeldiğini veya gerilediğini görebilirsiniz. Mevcut `week5_results.json` dosyasını başlangıç noktası olarak eklemek için **Mevcut sonucu geçmişe kaydet** düğmesini kullanın.
 
 **LLM–insan uyumu.** İki yazar `data/label_review/*.csv` dosyalarındaki `reviewer_decision` sütununu doldurduktan sonra:
 
@@ -335,6 +342,8 @@ dlpilot mcp-gateway --sender "ajan@kurum.local" -- python benim_mcp_sunucum.py
 MCP istemcisi bu komutu sunucu olarak başlatır. `tools/call` argümanları sunucuya gitmeden, sonuçları istemciye dönmeden taranır: engel/karantina/analist → JSON-RPC hatası (çağrı iletilmez), maske → maskeli iletilir. Her çağrı denetim kaydına içeriksiz yazılır (`record_type: mcp_call`). Toplu (batch) JSON-RPC ve 200 000 karakterden uzun metin reddedilir. Sunucu komutu kabuk olmadan çalıştırılır.
 
 **Outlook eklentisi.** `src/dlpilot/integrations/outlook_addin/` (manifest, olay işleyicisi, görev bölmesi). Sideload adımları o klasördeki README'de. **Gerçek Outlook'ta denenmedi.** API tarafında `DLPILOT_CORS_ORIGINS="https://localhost:3000"` (yalnız açık adresler; `*` kabul edilmez).
+
+**Gmail web eklentisi (Chrome).** `src/dlpilot/integrations/gmail_extension/` klasörünü `chrome://extensions` → **Geliştirici modu** → **Paketlenmemiş öğe yükle** ile ekleyin; simgeden ayarlarda DLPilot API adresini, API anahtarını ve kurum içi alan adlarını girin. Uzak API HTTPS ve `DLPILOT_API_KEY` gerektirir; yerel geliştirmede `http://localhost:8000` kullanılabilir. Gmail'de Gönder veya Ctrl/Command+Enter öncesi tarar: `allow` gelince gönderimi kullanıcı ikinci kez onaylar; diğer kararlar ve API hataları gönderimi durdurur. Hassas içerik yapılandırılmış API'ye gider ve `/v1/inspect` denetim kaydı açıktır. Maskeli önizleme metni kopyalayıp taslağa elle yapıştırır; taslak otomatik değiştirilmez. **Bu Chrome/Gmail web istemci tarafı korumasıdır; mobil/diğer istemcileri ve uzantının kapatılmasını kapsamaz, yönetici düzeyinde atlatılamaz DLP olarak değerlendirilmemelidir.** Ayrıntı ve sınırlar `src/dlpilot/integrations/gmail_extension/README.md` içinde.
 
 **Bildirim etkisi deneyi.**
 ```powershell

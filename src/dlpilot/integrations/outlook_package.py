@@ -27,7 +27,7 @@ import zipfile
 import zlib
 
 ADDIN_DIR = Path(__file__).with_name("outlook_addin")
-PACKAGE_FILES = ("manifest.xml", "commands.html", "launchevent.js", "taskpane.html")
+PACKAGE_FILES = ("manifest.xml", "commands.html", "launchevent.js", "taskpane.html", "dlpilot-cursor.js")
 PLACEHOLDER_URL = "https://localhost:3000"
 PLACEHOLDER_API = "https://localhost:8000"
 ICON_SIZES = (16, 32, 64, 80, 128)
@@ -110,6 +110,12 @@ Dağıtımın kullanıcılara ulaşması 24 saati bulabilir.
 **Deneme:** Dış bir alıcıya `Kart: 4111 1111 1111 1111` içeren bir ileti göndermeyi deneyin; gönderim
 durmalı ve "DLPilot kararı" bölmesi açılabilmeli. Outlook olmadan denemek için bu bilgisayarda
 `dlpilot outlook-serve` çalıştırıp `https://localhost:8443/test_harness.html` adresini açın (sayfa pakette değildir).
+Bu deneme sayfasında **Maskeli önizleme denemesi** ile konu/gövdeyi maskeleyip yeniden tarayabilirsiniz;
+gerçek Outlook veya e-posta gönderimi gerekmez.
+
+**Maskeli önizleme:** "DLPilot kararı" bölmesinde **Maskeli önizleme oluştur** seçeneği konu ve ileti gövdesini
+maskeler, ardından önizlemeyi yeniden tarar. Temiz sonuçtan sonra konu/gövdeyi ayrı ayrı kopyalayıp Outlook'a
+kendiniz yapıştırabilirsiniz. Eklenti taslağı otomatik olarak değiştirmez; gönderimde ileti tekrar denetlenir.
 
 ## English
 
@@ -129,6 +135,11 @@ self-signed certificate — trust it in the browser/OS first).
 **Try it:** send a message containing `Kart: 4111 1111 1111 1111` to an external address; sending should stop
 and the "DLPilot kararı" pane should open. Without Outlook: run `dlpilot outlook-serve` and open
 `https://localhost:8443/test_harness.html` (the page is not part of this package).
+The page's **Maskeli önizleme denemesi** section can mask and rescan the subject/body without Outlook or sending email.
+
+**Masked preview:** In the "DLPilot kararı" pane, choose **Maskeli önizleme oluştur** to mask the subject and
+message body and rescan the preview. After a clean result, copy the subject/body separately and paste them into
+Outlook yourself. The add-in never changes the draft automatically; the message is checked again on send.
 """
 
 
