@@ -1,0 +1,3 @@
+# Her satira bir proje kod adi yaz (en az 3 karakter). "#" sonrasi yorumdur.
+# Yazildigi bicimiyle ve BUYUK harfle eslesir (Atlas -> Atlas, ATLAS; "atlas" eslesmez).
+# Arayuzde: Ayarlar > Proje kod adlari. Ek kaynak: DLPILOT_CODENAMES="Ad1,Ad2" veya DLPILOT_CODENAMES_FILE.

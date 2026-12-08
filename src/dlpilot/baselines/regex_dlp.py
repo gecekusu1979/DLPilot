@@ -3,9 +3,9 @@ import re
 from ..validators import valid_tckn, luhn_ok, valid_iban_tr
 
 PATTERNS = {
-    "tckn": re.compile(r"(?<!\d)\d{11}(?!\d)"),
-    "card": re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)"),
-    "iban": re.compile(r"\bTR\d{2}(?:\s?\d{4}){5}\s?\d{2}\b", re.I),
+    "tckn": re.compile(r"(?<!\d)[1-9](?:(?:[ .\-]|\r?\n)?\d){10}(?!\d)"),
+    "card": re.compile(r"(?<!\d)\d(?:(?:[ .\-]|\r?\n)?\d){12,18}(?!\d)"),
+    "iban": re.compile(r"(?<![A-Z0-9])TR(?:(?:[ \-]|\r?\n)?\d){24}(?![A-Z0-9])", re.I),
     "secret": re.compile(r"AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|api_key\s*=\s*[\"'][A-Za-z0-9]{20,}[\"']"),
 }
 VALIDATORS = {"tckn": valid_tckn, "card": luhn_ok, "iban": valid_iban_tr, "secret": lambda s: True}

@@ -33,7 +33,7 @@ def test_unified_detector_combines_presidio_results():
                             0.9, "presidio")]
 
     findings = detect("Contact person@example.com", masker=PresidioStub())
-    assert any(item.entity_type == "EMAIL_ADDRESS" and item.source == "presidio"
+    assert any(item.entity_type == "EMAIL_ADDRESS" and "presidio" in item.source.split("+")
                for item in findings)
 
 

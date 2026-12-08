@@ -1,0 +1,33 @@
+{
+  "rules_only": {
+    "recall": {
+      "TR_ADDRESS": 1.0,
+      "HEALTH_DATA": 1.0,
+      "SENSITIVE_PERSONAL": 1.0,
+      "TR_PERSON": 1.0
+    },
+    "found": {
+      "TR_ADDRESS": "3/3",
+      "HEALTH_DATA": "3/3",
+      "SENSITIVE_PERSONAL": "3/3",
+      "TR_PERSON": "2/2"
+    },
+    "false_positives_on_clean": 0
+  },
+  "rules_plus_model": {
+    "recall": {
+      "TR_ADDRESS": 1.0,
+      "HEALTH_DATA": 1.0,
+      "SENSITIVE_PERSONAL": 1.0,
+      "TR_PERSON": 1.0
+    },
+    "found": {
+      "TR_ADDRESS": "3/3",
+      "HEALTH_DATA": "3/3",
+      "SENSITIVE_PERSONAL": "3/3",
+      "TR_PERSON": "2/2"
+    },
+    "false_positives_on_clean": 0
+  },
+  "model": "ytu-ce-cosmos/modernbert-tr-pii-ner"
+}

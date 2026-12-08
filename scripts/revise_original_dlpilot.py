@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import sys
@@ -17,8 +18,12 @@ from docx.text.paragraph import Paragraph
 from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path(r"C:\Users\ayhan\OneDrive\Desktop\DLPilot")
-SOURCE = Path(r"C:\Users\ayhan\Downloads\Hüseyin_Ayhan_2526006063 DLPilot .docx")
+ROOT = Path(__file__).resolve().parents[1]
+# Original proposal .docx to revise; override with DLPILOT_SOURCE_DOCX.
+SOURCE = Path(os.getenv(
+    "DLPILOT_SOURCE_DOCX",
+    str(Path.home() / "Downloads" / "Hüseyin_Ayhan_2526006063 DLPilot .docx"),
+))
 OUT = ROOT / "DLPilot_Teslim"
 FIGS = OUT / "Sekiller"
 PDFS = OUT / "Kaynak_PDFler"
@@ -384,6 +389,8 @@ def normalize_ref(ref):
 
 
 def build_report(flow_path, eval_path):
+    if not SOURCE.exists():
+        raise SystemExit(f"Kaynak .docx bulunamadı: {SOURCE}\nDLPILOT_SOURCE_DOCX ile yolunu verin.")
     doc = Document(SOURCE)
     doc.core_properties.title = "DLPilot Veri Sızıntısı Önleme (DLP) Sistemi Taraması"
     doc.core_properties.subject = "Literatür, sistem mimarisi ve değerlendirme planı"

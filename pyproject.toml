@@ -9,13 +9,33 @@ dependencies = [
     "pytest>=8",
     "presidio-analyzer>=2.2.360",
     "presidio-anonymizer>=2.2.360",
+    "tomli>=2.0; python_version < '3.11'",
 ]
 
 [project.optional-dependencies]
 rag = ["chromadb>=1.0"]
 ui = ["streamlit>=1.40"]
+api = ["fastapi>=0.115", "uvicorn>=0.30"]
+docs = ["pypdf>=4.0"]
 evaluation = ["ragas>=0.4", "openai>=1.0"]
 person-ner = ["spacy>=3.7,<4"]
+# Opt-in local transformer models: Turkish NER (DLPILOT_TR_NER_MODEL) and
+# prompt-injection classifier (DLPILOT_INJECTION_MODEL).
+transformers = ["transformers>=4.44", "torch>=2.2"]
+tr-ner = ["transformers>=4.44", "torch>=2.2"]
+external-eval = ["datasets>=2.20"]
+# AES-GCM sealed placeholder maps (/v1/mask seal_map, /v1/unmask).
+crypto = ["cryptography>=42"]
+# Live mail hook: Postfix after-queue SMTP content filter (dlpilot smtp-filter).
+smtp = ["aiosmtpd>=1.4"]
+# GenAI prompt screening as a LiteLLM proxy guardrail.
+llm-guard = ["litellm>=1.50"]
+# Small instruct LLM on the CPU without Ollama (DLPILOT_MODEL_PROVIDER=cpu-llm).
+# Windows without a compiler: add --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+cpu-llm = ["llama-cpp-python>=0.3", "huggingface_hub>=0.23"]
+
+[project.scripts]
+dlpilot = "dlpilot.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -23,3 +43,11 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+dlpilot = ["privacy/rules/*"]
+
+[tool.pytest.ini_options]
+# Yalnız tests/ toplanır; yedek/ ve diğer kopya klasörler test sayılmaz.
+testpaths = ["tests"]
+norecursedirs = ["yedek", ".venv", "DLPilot_Teslim", "Hafta-*", ".*", "build", "dist"]

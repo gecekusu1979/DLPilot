@@ -1,15 +1,21 @@
-"""Small provider adapters; all content stays local with Ollama unless a
-cloud-compatible provider is explicitly selected.
-"""
 from __future__ import annotations
 
 import json
 import os
 from time import perf_counter
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 from .base import ChatMessage, ModelResponse
+
+
+def _validate_http_url(url: str) -> str:
+    cleaned = url.strip().rstrip("/")
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError(f"Unsupported or unsafe model endpoint URL: {url!r}")
+    return cleaned
 
 
 class OllamaChatModel:
@@ -18,9 +24,9 @@ class OllamaChatModel:
     def __init__(self, model: str | None = None, base_url: str | None = None,
                  timeout_s: float = 120.0):
         self.model = model or os.getenv("DLPILOT_OLLAMA_MODEL", "gemma4")
-        self.base_url = (base_url or os.getenv(
-            "DLPILOT_OLLAMA_URL", "http://localhost:11434",
-        )).rstrip("/")
+        self.base_url = _validate_http_url(
+            base_url or os.getenv("DLPILOT_OLLAMA_URL", "http://localhost:11434")
+        )
         self.timeout_s = timeout_s
 
     def generate(self, messages: list[ChatMessage], temperature: float = 0.0,
@@ -36,9 +42,10 @@ class OllamaChatModel:
         return self._post(body)
 
     def _post(self, body: dict) -> ModelResponse:
+        endpoint = _validate_http_url(f"{self.base_url}/api/chat")
         payload = json.dumps(body).encode("utf-8")
         request = Request(
-            f"{self.base_url}/api/chat", data=payload,
+            endpoint, data=payload,
             headers={"Content-Type": "application/json"}, method="POST",
         )
         started = perf_counter()
@@ -61,7 +68,6 @@ class OllamaChatModel:
 
 
 class OpenAICompatibleChatModel:
-    """Cloud adapter for OpenAI-compatible `/v1/chat/completions` endpoints."""
     provider = "openai_compatible"
 
     def __init__(self, api_key: str | None = None, model: str | None = None,
@@ -70,9 +76,9 @@ class OpenAICompatibleChatModel:
                  output_price_per_1k: float | None = None):
         self.api_key = api_key or os.getenv("DLPILOT_CLOUD_API_KEY", "")
         self.model = model or os.getenv("DLPILOT_CLOUD_MODEL", "")
-        self.base_url = (base_url or os.getenv(
-            "DLPILOT_CLOUD_BASE_URL", "https://api.openai.com/v1",
-        )).rstrip("/")
+        self.base_url = _validate_http_url(
+            base_url or os.getenv("DLPILOT_CLOUD_BASE_URL", "https://api.openai.com/v1")
+        )
         self.timeout_s = timeout_s
         self.input_price_per_1k = input_price_per_1k
         self.output_price_per_1k = output_price_per_1k
@@ -83,6 +89,7 @@ class OpenAICompatibleChatModel:
 
     def generate(self, messages: list[ChatMessage], temperature: float = 0.0,
                  max_tokens: int = 700, json_mode: bool = True) -> ModelResponse:
+        endpoint = _validate_http_url(f"{self.base_url}/chat/completions")
         body = {
             "model": self.model,
             "messages": [{"role": msg.role, "content": msg.content} for msg in messages],
@@ -92,7 +99,7 @@ class OpenAICompatibleChatModel:
         if json_mode:
             body["response_format"] = {"type": "json_object"}
         request = Request(
-            f"{self.base_url}/chat/completions",
+            endpoint,
             data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"},
             method="POST",

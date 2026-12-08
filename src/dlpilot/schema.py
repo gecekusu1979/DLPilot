@@ -35,6 +35,7 @@ class ContentEvent:
     pair_id: str | None = None  # matched counterfactual examples, when present
     expected_policy_chunks: list[str] = field(default_factory=list)
     pii_spans: list[dict[str, int | str]] = field(default_factory=list)
+    sender_role: str = "general"
 
     def to_dict(self) -> dict:
         d = asdict(self)

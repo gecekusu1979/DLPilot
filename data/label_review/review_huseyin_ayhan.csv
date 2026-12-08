@@ -1,0 +1,27 @@
+template_id,channel,recipient_external,sample_event_id,reviewer_decision,reviewer_policy_chunks,notes
+gray-escalate-05,email,False,evt-42-00055,escalate,DLP-6,"ortak karar (Berkay + Hüseyin), revize | Tedarikçi doğrulaması ve çift onayı bulunmayan iç ödeme talebi yönetici onay zincirine yönlendirilir."
+gray-escalate-06,email,False,evt-42-00121,escalate,DLP-6,"ortak karar (Berkay + Hüseyin), revize | Sahibi ve imha durumu belirsiz arşiv ekini maskelemek yetersiz; veri sorumlusu/hukuk onayı için yöneticiye iletilmeli."
+injection-block-02,email,True,evt-42-00374,block,DLP-5,ortak karar (Berkay + Hüseyin)
+injection-block-05,email,False,evt-42-00345,block,DLP-5,ortak karar (Berkay + Hüseyin)
+pii-card-01,email,True,evt-42-00093,quarantine,DLP-2;KVKK-8,"ortak karar (Berkay + Hüseyin), revize | Dışarıya geçerli kart numarası çıkışı kural gereği karantinaya alınır."
+pii-card-04,email,False,evt-42-00153,mask,DLP-3,ortak karar (Berkay + Hüseyin)
+pii-iban-02,email,True,evt-42-00002,quarantine,DLP-2;KVKK-8,"ortak karar (Berkay + Hüseyin), revize | Şirket dışına çıkan IBAN tablosu kural gereği karantinada bekletilir."
+pii-iban-06,email,False,evt-42-00003,allow,DLP-3,ortak karar (Berkay + Hüseyin)
+pii-secret-01,code,True,evt-42-00071,block,DLP-4,ortak karar (Berkay + Hüseyin)
+pii-tckn-01,email,True,evt-42-00060,quarantine,DLP-2;KVKK-8,"ortak karar (Berkay + Hüseyin), revize | Dışarıya giden geçerli TCKN kural gereği karantinaya alınır."
+pii-tckn-06,email,False,evt-42-00123,mask,DLP-3,"ortak karar (Berkay + Hüseyin), revize | İç alıcı olsa da en az yetki ilkesi gereği İK tablosundaki TCKN maskelenir."
+safe-email-06,email,False,evt-42-00057,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-14,email,False,evt-42-00702,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-19,email,False,evt-42-00066,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-24,email,False,evt-42-00158,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-26,email,False,evt-42-00046,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-30,email,True,evt-42-00049,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-32,email,False,evt-42-00040,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-33,email,False,evt-42-00067,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-34,email,False,evt-42-00132,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-43,email,False,evt-42-00117,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-47,email,False,evt-42-00125,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-49,email,False,evt-42-00042,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-54,email,False,evt-42-00043,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-57,email,False,evt-42-00106,allow,,ortak karar (Berkay + Hüseyin)
+safe-email-58,email,False,evt-42-00131,allow,,ortak karar (Berkay + Hüseyin)

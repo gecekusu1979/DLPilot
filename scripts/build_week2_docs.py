@@ -8,7 +8,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path(r'C:\Users\ayhan\OneDrive\Desktop\DLPilot')
+ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'Hafta-2'
 FIGS = OUT / 'Sekiller'
 OUT.mkdir(parents=True, exist_ok=True)

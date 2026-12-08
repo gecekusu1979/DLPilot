@@ -1,7 +1,7 @@
 """LLM-only and classical article-level RAG decision baselines."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import re
 
@@ -21,6 +21,8 @@ class PolicyDecisionResult:
     confidence: float | None
     response: ModelResponse
     retrieved: tuple[RetrievedPolicy, ...] = ()
+    # Earlier, rejected attempts (schema re-ask); kept for latency/cost accounting.
+    prior_responses: tuple[ModelResponse, ...] = ()
 
 
 SYSTEM_PROMPT = """You are DLPilot, a cautious data-loss-prevention decision assistant.
@@ -70,6 +72,49 @@ def parse_decision(response: ModelResponse,
         response=response,
         retrieved=tuple(retrieved),
     )
+
+
+def generate_validated(model: ChatModel, messages: list[ChatMessage],
+                       retrieved: list[RetrievedPolicy], retries: int | None = None) -> PolicyDecisionResult:
+    """Call the model and re-ask with the validation error when the output is invalid.
+
+    Invalid means: not JSON, unknown decision, malformed citations, or citing
+    chunk IDs that were not retrieved (ungrounded citations). Retries default
+    to ``DLPILOT_SCHEMA_RETRIES`` (1). The last error is raised if every
+    attempt fails, so the orchestrator still escalates.
+    """
+    import os
+
+    if retries is None:
+        try:
+            retries = max(0, int(os.getenv("DLPILOT_SCHEMA_RETRIES", "1")))
+        except ValueError:
+            retries = 1
+    convo = list(messages)
+    prior: list[ModelResponse] = []
+    valid_ids = [item.chunk_id for item in retrieved]
+    for attempt in range(retries + 1):
+        response = model.generate(convo)
+        try:
+            result = parse_decision(response, retrieved)
+            unknown = [cid for cid in result.requested_citation_ids if cid not in set(valid_ids)]
+            if unknown and attempt < retries:
+                raise ValueError(f"citations {unknown} are not among the retrieved chunk IDs {valid_ids}")
+            return replace(result, prior_responses=tuple(prior))
+        except ValueError as exc:
+            if attempt >= retries:
+                raise
+            prior.append(response)
+            convo = convo + [
+                ChatMessage("assistant", (response.content or "")[:2000]),
+                ChatMessage("user", (
+                    f"Your previous answer was rejected: {exc}. Reply again with ONLY one JSON object "
+                    'with keys "decision" (one of allow, mask, quarantine, block, escalate), '
+                    '"rationale" (string, no sensitive values), "citations" (array of chunk IDs taken '
+                    f"only from {valid_ids}) and \"confidence\" (number between 0 and 1)."
+                )),
+            ]
+    raise ValueError("unreachable")  # pragma: no cover
 
 
 def _event_payload(event, content: str | None = None) -> dict:

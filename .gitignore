@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Local runtime artefacts (may contain masked operational data)
+data/audit_log.jsonl
+data/chroma/
+data/chroma-ui/
+data/quarantine/
+data/analysts.json
+data/fingerprints.json
+data/edm_index.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Outlook add-in: local certificate, served site, built packages
+data/outlook_cert/
+data/outlook_site/
+dist/
+data/ui_settings.json
+
+yedek/
+.venv/
+__pycache__/
+reports/screenshots/
+dist/
