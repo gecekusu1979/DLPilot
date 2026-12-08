@@ -16,7 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 rag = ["chromadb>=1.0"]
-ui = ["streamlit>=1.40"]
+ui = ["streamlit>=1.40", "pillow>=13.0.0; python_version >= '3.11'"]
 api = ["fastapi>=0.115", "uvicorn>=0.30"]
 docs = ["pypdf>=4.0"]
 evaluation = ["ragas>=0.4", "openai>=1.0"]
