@@ -1,0 +1,189 @@
+{
+  "generated_at": "2026-12-03 13:26",
+  "config": {
+    "pii": "BTX24/turkish-privacy-pii-ner",
+    "injection": "beratcmn/turkish-prompt-injections",
+    "tr_ner_model": "",
+    "injection_model": "",
+    "spacy_person": true
+  },
+  "privacy_note": "Aggregate metrics only; no dataset text is stored.",
+  "pii": {
+    "documents": 2000,
+    "micro": {
+      "precision": 0.9346,
+      "recall": 0.4372,
+      "f1": 0.5957,
+      "f2": 0.4893,
+      "tp": 686,
+      "fp": 48,
+      "fn": 883
+    },
+    "per_entity": {
+      "ADDRESS": {
+        "precision": 1.0,
+        "recall": 0.8785,
+        "f1": 0.9353,
+        "f2": 0.9003,
+        "tp": 159,
+        "fp": 0,
+        "fn": 22
+      },
+      "EMAIL": {
+        "precision": 1.0,
+        "recall": 0.7393,
+        "f1": 0.8501,
+        "f2": 0.78,
+        "tp": 156,
+        "fp": 0,
+        "fn": 55
+      },
+      "IBAN": {
+        "precision": 1.0,
+        "recall": 0.011,
+        "f1": 0.0219,
+        "f2": 0.0138,
+        "tp": 2,
+        "fp": 0,
+        "fn": 179
+      },
+      "PERSON": {
+        "precision": 0.9583,
+        "recall": 0.7753,
+        "f1": 0.8571,
+        "f2": 0.8061,
+        "tp": 138,
+        "fp": 6,
+        "fn": 40
+      },
+      "PHONE": {
+        "precision": 0.83,
+        "recall": 1.0,
+        "f1": 0.9071,
+        "f2": 0.9606,
+        "tp": 205,
+        "fp": 42,
+        "fn": 0
+      },
+      "SECRET": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "f2": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 212
+      },
+      "TCKN": {
+        "precision": 1.0,
+        "recall": 0.086,
+        "f1": 0.1584,
+        "f2": 0.1053,
+        "tp": 16,
+        "fp": 0,
+        "fn": 170
+      },
+      "VKN": {
+        "precision": 1.0,
+        "recall": 0.0465,
+        "f1": 0.0889,
+        "f2": 0.0575,
+        "tp": 10,
+        "fp": 0,
+        "fn": 205
+      }
+    },
+    "unsupported_gold_labels": {
+      "account_number": 230,
+      "private_date": 201
+    },
+    "gold_shapes": {
+      "IBAN:checksum_invalid": {
+        "total": 153,
+        "found": 0,
+        "recall": 0.0
+      },
+      "IBAN:checksum_valid": {
+        "total": 2,
+        "found": 2,
+        "recall": 1.0
+      },
+      "IBAN:masked": {
+        "total": 26,
+        "found": 0,
+        "recall": 0.0
+      },
+      "SECRET:demo_or_code": {
+        "total": 212,
+        "found": 0,
+        "recall": 0.0
+      },
+      "TCKN:checksum_invalid": {
+        "total": 143,
+        "found": 0,
+        "recall": 0.0
+      },
+      "TCKN:checksum_valid": {
+        "total": 16,
+        "found": 16,
+        "recall": 1.0
+      },
+      "TCKN:masked": {
+        "total": 27,
+        "found": 0,
+        "recall": 0.0
+      },
+      "VKN:checksum_invalid": {
+        "total": 150,
+        "found": 0,
+        "recall": 0.0
+      },
+      "VKN:checksum_valid": {
+        "total": 25,
+        "found": 10,
+        "recall": 0.4
+      },
+      "VKN:masked": {
+        "total": 40,
+        "found": 0,
+        "recall": 0.0
+      }
+    }
+  },
+  "injection": {
+    "examples": 625,
+    "positives": 59,
+    "variants": {
+      "rules": {
+        "precision": 1.0,
+        "f1": 0.2899,
+        "f2": 0.2033,
+        "tp": 10,
+        "fp": 0,
+        "fn": 49,
+        "tpr": 0.1695,
+        "fpr": 0.0,
+        "tn": 566
+      },
+      "rules+semantic (default)": {
+        "precision": 1.0,
+        "f1": 0.2899,
+        "f2": 0.2033,
+        "tp": 10,
+        "fp": 0,
+        "fn": 49,
+        "tpr": 0.1695,
+        "fpr": 0.0,
+        "tn": 566
+      }
+    }
+  },
+  "fp_trap": {
+    "items": 300,
+    "items_with_findings": 1,
+    "findings_by_type": {
+      "PHONE_NUMBER": 1
+    },
+    "injection_false_positives": 0
+  }
+}

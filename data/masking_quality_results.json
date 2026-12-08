@@ -11,8 +11,8 @@
   "finding_count": 111,
   "findings_outside_gold_spans": 0,
   "missed_event_ids": [],
-  "presidio_available": false,
-  "person_recognition_enabled": false,
-  "detector_mode": "regex+secret_scanner (Presidio unavailable fallback)",
+  "presidio_available": true,
+  "person_recognition_enabled": true,
+  "detector_mode": "regex+presidio+secret_scanner",
   "privacy_note": "Synthetic content only; result file stores aggregate metrics and event IDs."
 }

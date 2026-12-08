@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DLPilot kararı</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <style>
+    body { font-family: "Segoe UI", sans-serif; font-size: 14px; margin: 12px; color: #222; }
+    h1 { font-size: 16px; margin: 0 0 8px; }
+    .decision { font-weight: 600; color: #cf2e2e; }
+    textarea { width: 100%; min-height: 80px; box-sizing: border-box; }
+    button { margin: 6px 6px 0 0; padding: 6px 10px; }
+    #status { margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <!-- DENENMEDİ: Outlook'ta sideload edilip çalıştırılmadı. -->
+  <h1>DLPilot kararı</h1>
+  <p>Karar: <span class="decision" id="decision">—</span></p>
+  <p id="rationale">Bu ileti için henüz bir DLPilot kararı yok. Göndermeyi deneyin.</p>
+  <label for="reason">Gerekçe (geçersiz kılmak için; en az 15 karakter, maskelenerek kaydedilir)</label>
+  <textarea id="reason"></textarea>
+  <div>
+    <button id="override" disabled>Gerekçeyle gönder</button>
+    <button id="fp" disabled>Yanlış pozitif bildir</button>
+  </div>
+  <p id="status" role="status"></p>
+  <script>
+    /* global Office */
+    var DLPILOT_API = "https://localhost:8000";  // launchevent.js ile aynı olmalı
+    var current = null;
+
+    function post(path, body) {
+      return fetch(DLPILOT_API + path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      }).then(function (r) {
+        return r.json().then(function (data) {
+          if (!r.ok) { throw new Error(data.detail || ("HTTP " + r.status)); }
+          return data;
+        });
+      });
+    }
+
+    function say(text) { document.getElementById("status").textContent = text; }
+
+    Office.onReady(function () {
+      var item = Office.context.mailbox.item;
+      item.sessionData.getAsync("dlpilotEvent", function (res) {
+        if (res.status !== Office.AsyncResultStatus.Succeeded || !res.value) { return; }
+        current = JSON.parse(res.value);
+        document.getElementById("decision").textContent = current.decision;
+        document.getElementById("rationale").textContent = current.rationale_tr || "";
+        document.getElementById("override").disabled = !(current.actions || {}).can_override;
+        document.getElementById("fp").disabled = !(current.actions || {}).can_report_false_positive;
+      });
+
+      document.getElementById("override").onclick = function () {
+        var reason = document.getElementById("reason").value.trim();
+        var user = (Office.context.mailbox.userProfile || {}).emailAddress || "";
+        post("/v1/events/" + encodeURIComponent(current.event_id) + "/override", { justification: reason, user: user })
+          .then(function () {
+            // The next send of this exact message (same text and recipients) is let through.
+            item.sessionData.setAsync("dlpilotOverride", current.fingerprint, function () {
+              say("Gerekçe kaydedildi. İletiyi yeniden gönderebilirsiniz.");
+            });
+          })
+          .catch(function (e) { say("Kaydedilemedi: " + e.message); });
+      };
+
+      document.getElementById("fp").onclick = function () {
+        var user = (Office.context.mailbox.userProfile || {}).emailAddress || "";
+        post("/v1/events/" + encodeURIComponent(current.event_id) + "/false-positive",
+             { comment: document.getElementById("reason").value.trim(), user: user })
+          .then(function () { say("Yanlış pozitif bildirimi analiste iletildi."); })
+          .catch(function (e) { say("Bildirilemedi: " + e.message); });
+      };
+    });
+  </script>
+</body>
+</html>

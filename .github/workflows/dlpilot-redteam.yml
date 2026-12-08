@@ -1,0 +1,46 @@
+# Runs the test suite and DLPilot's offline red-team gate on every push / PR.
+# The optional promptfoo job starts the API and replays redteam/promptfooconfig.yaml.
+name: dlpilot-tests-and-redteam
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[api,crypto]"
+      - run: python -m pytest -q
+      - name: Offline red-team gate (fails on regression)
+        run: python scripts/redteam.py --json redteam-result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: redteam-result
+          path: redteam-result.json
+  promptfoo:
+    runs-on: ubuntu-latest
+    needs: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: pip install -e ".[api]"
+      - name: Start DLPilot API
+        run: |
+          nohup uvicorn dlpilot.api.server:app --port 8000 > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && break; sleep 2; done
+      - name: promptfoo eval
+        env:
+          DLPILOT_URL: http://127.0.0.1:8000
+        run: npx --yes promptfoo@latest eval -c redteam/promptfooconfig.yaml --no-cache

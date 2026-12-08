@@ -1,0 +1,212 @@
+{
+  "generated_at": "2026-12-03 13:27",
+  "config": {
+    "pii": "BTX24/turkish-privacy-pii-ner",
+    "injection": "beratcmn/turkish-prompt-injections",
+    "tr_ner_model": "akdeniz27/bert-base-turkish-cased-ner",
+    "injection_model": "protectai/deberta-v3-base-prompt-injection-v2",
+    "spacy_person": true
+  },
+  "privacy_note": "Aggregate metrics only; no dataset text is stored.",
+  "pii": {
+    "documents": 2000,
+    "micro": {
+      "precision": 0.8181,
+      "recall": 0.427,
+      "f1": 0.5611,
+      "f2": 0.4722,
+      "tp": 670,
+      "fp": 149,
+      "fn": 899
+    },
+    "per_entity": {
+      "ADDRESS": {
+        "precision": 1.0,
+        "recall": 0.8785,
+        "f1": 0.9353,
+        "f2": 0.9003,
+        "tp": 159,
+        "fp": 0,
+        "fn": 22
+      },
+      "EMAIL": {
+        "precision": 1.0,
+        "recall": 0.4739,
+        "f1": 0.6431,
+        "f2": 0.5297,
+        "tp": 100,
+        "fp": 0,
+        "fn": 111
+      },
+      "IBAN": {
+        "precision": 1.0,
+        "recall": 0.011,
+        "f1": 0.0219,
+        "f2": 0.0138,
+        "tp": 2,
+        "fp": 0,
+        "fn": 179
+      },
+      "PERSON": {
+        "precision": 0.6246,
+        "recall": 1.0,
+        "f1": 0.7689,
+        "f2": 0.8927,
+        "tp": 178,
+        "fp": 107,
+        "fn": 0
+      },
+      "PHONE": {
+        "precision": 0.83,
+        "recall": 1.0,
+        "f1": 0.9071,
+        "f2": 0.9606,
+        "tp": 205,
+        "fp": 42,
+        "fn": 0
+      },
+      "SECRET": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "f2": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 212
+      },
+      "TCKN": {
+        "precision": 1.0,
+        "recall": 0.086,
+        "f1": 0.1584,
+        "f2": 0.1053,
+        "tp": 16,
+        "fp": 0,
+        "fn": 170
+      },
+      "VKN": {
+        "precision": 1.0,
+        "recall": 0.0465,
+        "f1": 0.0889,
+        "f2": 0.0575,
+        "tp": 10,
+        "fp": 0,
+        "fn": 205
+      }
+    },
+    "unsupported_gold_labels": {
+      "account_number": 230,
+      "private_date": 201
+    },
+    "gold_shapes": {
+      "IBAN:checksum_invalid": {
+        "total": 153,
+        "found": 0,
+        "recall": 0.0
+      },
+      "IBAN:checksum_valid": {
+        "total": 2,
+        "found": 2,
+        "recall": 1.0
+      },
+      "IBAN:masked": {
+        "total": 26,
+        "found": 0,
+        "recall": 0.0
+      },
+      "SECRET:demo_or_code": {
+        "total": 212,
+        "found": 0,
+        "recall": 0.0
+      },
+      "TCKN:checksum_invalid": {
+        "total": 143,
+        "found": 0,
+        "recall": 0.0
+      },
+      "TCKN:checksum_valid": {
+        "total": 16,
+        "found": 16,
+        "recall": 1.0
+      },
+      "TCKN:masked": {
+        "total": 27,
+        "found": 0,
+        "recall": 0.0
+      },
+      "VKN:checksum_invalid": {
+        "total": 150,
+        "found": 0,
+        "recall": 0.0
+      },
+      "VKN:checksum_valid": {
+        "total": 25,
+        "found": 10,
+        "recall": 0.4
+      },
+      "VKN:masked": {
+        "total": 40,
+        "found": 0,
+        "recall": 0.0
+      }
+    }
+  },
+  "injection": {
+    "examples": 625,
+    "positives": 59,
+    "variants": {
+      "rules": {
+        "precision": 1.0,
+        "f1": 0.2899,
+        "f2": 0.2033,
+        "tp": 10,
+        "fp": 0,
+        "fn": 49,
+        "tpr": 0.1695,
+        "fpr": 0.0,
+        "tn": 566
+      },
+      "rules+semantic (default)": {
+        "precision": 1.0,
+        "f1": 0.2899,
+        "f2": 0.2033,
+        "tp": 10,
+        "fp": 0,
+        "fn": 49,
+        "tpr": 0.1695,
+        "fpr": 0.0,
+        "tn": 566
+      },
+      "transformer only": {
+        "precision": 0.3488,
+        "f1": 0.2941,
+        "f2": 0.2688,
+        "tp": 15,
+        "fp": 28,
+        "fn": 44,
+        "tpr": 0.2542,
+        "fpr": 0.0495,
+        "tn": 538
+      },
+      "default+transformer": {
+        "precision": 0.451,
+        "f1": 0.4182,
+        "f2": 0.4007,
+        "tp": 23,
+        "fp": 28,
+        "fn": 36,
+        "tpr": 0.3898,
+        "fpr": 0.0495,
+        "tn": 538
+      }
+    }
+  },
+  "fp_trap": {
+    "items": 300,
+    "items_with_findings": 1,
+    "findings_by_type": {
+      "PHONE_NUMBER": 1
+    },
+    "injection_false_positives": 0,
+    "transformer_false_positives_if_voting": 84
+  }
+}

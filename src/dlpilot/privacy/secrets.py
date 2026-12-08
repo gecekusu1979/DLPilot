@@ -15,6 +15,7 @@ from functools import lru_cache
 import base64
 import binascii
 import math
+import os
 import re
 from collections import Counter
 import unicodedata
@@ -71,7 +72,12 @@ SECRET_RULES: tuple[SecretRule, ...] = (
     SecretRule("discord-webhook", r"https://discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9_-]+", "high", flags=_I),
     SecretRule("generic-api-key", r"(?:api[-_]?key|secret|api[-_]?token)\s*[:=]\s*[\"']?([A-Za-z0-9_-]{20,64})", "medium", 1, _I, 3.0),
     SecretRule("generic-bearer-token", r"\bbearer\s+([A-Za-z0-9._~+/=-]{20,})", "high", 1, _I, 3.0),
-    SecretRule("generic-password", r"(?:password|passwd|pwd)\s*[:=]\s*[\"']?([^\"'\s#]{8,64})", "medium", 1, _I, 3.0),
+    # "#" is allowed inside the value ("Xk9#mQ2v..."); a comment needs a space before it.
+    SecretRule("generic-password", r"(?:p[a4@][s5$]{2}w[o0]rd|p[a4@][s5$]{2}wd|pwd)\s*[:=]\s*[\"']?([^\"'\s]{8,64})", "medium", 1, _I, 3.0),
+    # Turkish: "şifre: ...", "parolası = ..."; the value must hold a digit or symbol
+    # so that "şifre: değiştirildi" is not a finding.
+    SecretRule("generic-password-tr", r"(?:[şs][i1]fr[e3]|p[a4]r[o0]l[a4])(?:si|sı|niz|m)?\s*[:=]\s*[\"']?"
+               r"((?=[^\"'\s]*[0-9!@#$%^&*?])[^\"'\s]{8,64})", "medium", 1, _I, 3.0),
 )
 
 _PLACEHOLDERS = (
@@ -431,19 +437,37 @@ def scan_secrets(text: str) -> list[SecretFinding]:
                     confidence=0.72,
                 ))
 
-    # Overlapping matches are merged so the anonymizer receives valid spans.
+    # gitleaks default rules (MIT, ~220 providers) on the readable text.
+    if os.getenv("DLPILOT_GITLEAKS_RULES", "1") != "0":
+        from .gitleaks_rules import scan_gitleaks
+
+        for item in scan_gitleaks(text, max_chars=MAX_SCAN_CHARS):
+            value = text[item.start:item.end]
+            if _is_placeholder(value):
+                continue
+            findings.append(SecretFinding(
+                rule_id=item.rule_id, severity="high",
+                start=item.start, end=item.end, confidence=0.9,
+            ))
+
+    # Organisation allow list (known test keys, documented samples).
+    from .gitleaks_rules import org_allowlist
+
+    allow = org_allowlist()
+    if allow:
+        findings = [item for item in findings
+                    if not any(rx.search(text[item.start:item.end]) for rx in allow)]
+
+    severity_rank = {"low": 0, "medium": 1, "high": 2, "critical": 3}
     findings.sort(key=lambda item: (item.start, item.end, item.severity))
     merged: list[SecretFinding] = []
     for current in findings:
         if merged and current.start < merged[-1].end:
             previous = merged[-1]
-            severity = "critical" if "critical" in {previous.severity, current.severity} else max(
-                (previous.severity, current.severity),
-                key={"low": 0, "medium": 1, "high": 2, "critical": 3}.get,
-            )
+            winner = previous if severity_rank.get(previous.severity, 0) >= severity_rank.get(current.severity, 0) else current
             merged[-1] = SecretFinding(
-                rule_id=previous.rule_id if previous.severity == "critical" else current.rule_id,
-                severity=severity,
+                rule_id=winner.rule_id,
+                severity=winner.severity,
                 start=min(previous.start, current.start),
                 end=max(previous.end, current.end),
                 confidence=max(previous.confidence, current.confidence),

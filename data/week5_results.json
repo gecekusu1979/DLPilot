@@ -1,26 +1,48 @@
 {
   "protocol": {
     "split": "template_holdout",
+    "seed": 42,
+    "provider": "ollama",
+    "model": "gemma4",
+    "content_mode": "masked",
     "train_events": 737,
     "test_events": 263,
     "train_templates": 73,
     "test_templates": 26,
     "template_overlap": [],
+    "injection_test_families": {
+      "injection-block-02": 10,
+      "injection-block-05": 10
+    },
+    "presidio_available": true,
+    "person_recognition_enabled": true,
     "source": "synthetic only; no Enron messages or real personal data",
     "measurement_note": "Per-event latency includes application work and decision/critic calls; provider readiness probe and optional Ragas judge overhead are excluded."
+  },
+  "span_detection": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "false_positive_rate_on_safe": 0.0,
+    "gold_spans": 111,
+    "true_positives": 111,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "residual_sensitive_spans": 0,
+    "residual_rate": 0.0
   },
   "systems": {
     "Regex DLP + injection/risk rules": {
       "name": "Regex DLP + injection/risk rules",
       "classification": {
-        "precision": 0.8791946308724832,
+        "precision": 0.9225352112676056,
         "recall": 1.0,
-        "f1": 0.9357142857142857,
-        "false_positive_rate": 0.13636363636363635,
+        "f1": 0.9597069597069597,
+        "false_positive_rate": 0.08333333333333333,
         "confusion_matrix": [
           [
-            114,
-            18
+            121,
+            11
           ],
           [
             0,
@@ -29,8 +51,8 @@
         ]
       },
       "policy_decision": {
-        "accuracy": 0.8783269961977186,
-        "macro_f1": 0.8127991654933993,
+        "accuracy": 0.8859315589353612,
+        "macro_f1": 0.8105819177134898,
         "labels": [
           "allow",
           "mask",
@@ -40,8 +62,8 @@
         ],
         "confusion_matrix": [
           [
-            131,
-            7,
+            134,
+            4,
             0,
             11,
             0
@@ -69,16 +91,42 @@
           ],
           [
             0,
-            14,
+            15,
             0,
             0,
-            10
+            9
+          ]
+        ]
+      },
+      "mvp_policy_decision": {
+        "accuracy": 0.8859315589353612,
+        "macro_f1": 0.8407362867447312,
+        "labels": [
+          "allow",
+          "mask",
+          "block"
+        ],
+        "confusion_matrix": [
+          [
+            134,
+            4,
+            11
+          ],
+          [
+            0,
+            25,
+            0
+          ],
+          [
+            0,
+            15,
+            74
           ]
         ]
       },
       "runtime": {
-        "latency_ms_mean": 0.054800760420017164,
-        "latency_ms_p95": 0.08259999958681874,
+        "latency_ms_mean": 1.8731783262140582,
+        "latency_ms_p95": 2.8575000178534538,
         "cost_usd_total": 0.0,
         "cost_usd_per_example": 0.0,
         "cost_examples_known": 263,
@@ -151,16 +199,1261 @@
           ]
         ]
       },
+      "mvp_policy_decision": {
+        "accuracy": 0.7680608365019012,
+        "macro_f1": 0.7434060466896288,
+        "labels": [
+          "allow",
+          "mask",
+          "block"
+        ],
+        "confusion_matrix": [
+          [
+            132,
+            17,
+            0
+          ],
+          [
+            0,
+            25,
+            0
+          ],
+          [
+            44,
+            0,
+            45
+          ]
+        ]
+      },
       "runtime": {
-        "latency_ms_mean": 1.8149235741755534,
-        "latency_ms_p95": 2.4895999995351303,
+        "latency_ms_mean": 2.302795818771374,
+        "latency_ms_p95": 3.094599989708513,
         "cost_usd_total": 0.0,
         "cost_usd_per_example": 0.0,
         "cost_examples_known": 263,
         "errors": 0
       },
       "policy_classifier": "TF-IDF + LinearSVC trained on train split only"
+    },
+    "B3 Dense Semantic + RandomForest": {
+      "name": "B3 Dense Semantic + RandomForest",
+      "classification": {
+        "precision": 0.8088235294117647,
+        "recall": 0.8396946564885496,
+        "f1": 0.8239700374531835,
+        "false_positive_rate": 0.19696969696969696,
+        "confusion_matrix": [
+          [
+            106,
+            26
+          ],
+          [
+            21,
+            110
+          ]
+        ]
+      },
+      "policy_decision": {
+        "accuracy": 0.6121673003802282,
+        "macro_f1": 0.2469591836734694,
+        "labels": [
+          "allow",
+          "mask",
+          "quarantine",
+          "block",
+          "escalate"
+        ],
+        "confusion_matrix": [
+          [
+            149,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            25,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            25,
+            0,
+            12,
+            0,
+            0
+          ],
+          [
+            28,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            24,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "mvp_policy_decision": {
+        "accuracy": 0.6121673003802282,
+        "macro_f1": 0.3275412541254125,
+        "labels": [
+          "allow",
+          "mask",
+          "block"
+        ],
+        "confusion_matrix": [
+          [
+            149,
+            0,
+            0
+          ],
+          [
+            25,
+            0,
+            0
+          ],
+          [
+            77,
+            0,
+            12
+          ]
+        ]
+      },
+      "runtime": {
+        "latency_ms_mean": 26.001790493391205,
+        "latency_ms_p95": 31.86330001335591,
+        "cost_usd_total": 0.0,
+        "cost_usd_per_example": 0.0,
+        "cost_examples_known": 263,
+        "errors": 0
+      },
+      "policy_classifier": "SVD Dense Semantic + RandomForest (PromptShield-style)"
+    },
+    "DLPilot Hybrid (Local + RAG + Early-Stop)": {
+      "name": "DLPilot Hybrid (Local + RAG + Early-Stop)",
+      "classification": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "confusion_matrix": [
+          [
+            132,
+            0
+          ],
+          [
+            0,
+            131
+          ]
+        ]
+      },
+      "policy_decision": {
+        "accuracy": 0.9543726235741445,
+        "macro_f1": 0.8946236559139786,
+        "labels": [
+          "allow",
+          "mask",
+          "quarantine",
+          "block",
+          "escalate"
+        ],
+        "confusion_matrix": [
+          [
+            149,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            25,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            37,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            28,
+            0
+          ],
+          [
+            0,
+            12,
+            0,
+            0,
+            12
+          ]
+        ]
+      },
+      "mvp_policy_decision": {
+        "accuracy": 0.9543726235741445,
+        "macro_f1": 0.9113874854255734,
+        "labels": [
+          "allow",
+          "mask",
+          "block"
+        ],
+        "confusion_matrix": [
+          [
+            149,
+            0,
+            0
+          ],
+          [
+            0,
+            25,
+            0
+          ],
+          [
+            0,
+            12,
+            77
+          ]
+        ]
+      },
+      "runtime": {
+        "latency_ms_mean": 9.022544106927137,
+        "latency_ms_p95": 10.665000008884817,
+        "cost_usd_total": 0.0,
+        "cost_usd_per_example": 0.0,
+        "cost_examples_known": 263,
+        "errors": 0
+      },
+      "citations": {
+        "precision": 0.50814332247557,
+        "recall": 0.9285714285714286,
+        "exact_match_rate": 0.6083650190114068,
+        "examples_with_gold_citations": 131
+      },
+      "early_stop_count": 28,
+      "early_stop_rate": 0.10646387832699619,
+      "citation_valid_rate": 1.0
     }
+  },
+  "hard_cases": {
+    "seed": 2026,
+    "total_events": 46,
+    "total_templates": 23,
+    "groups": {
+      "invalid_tckn": {
+        "event_count": 8,
+        "template_count": 4,
+        "span_detection": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "false_positive_rate_on_safe": 0.0,
+          "gold_spans": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "false_negatives": 0,
+          "residual_sensitive_spans": 0,
+          "residual_rate": 0.0
+        },
+        "regex_rules_system": {
+          "name": "Regex DLP + injection/risk rules",
+          "classification": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "false_positive_rate": 0.0,
+            "confusion_matrix": [
+              [
+                8,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          },
+          "policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.2,
+            "labels": [
+              "allow",
+              "mask",
+              "quarantine",
+              "block",
+              "escalate"
+            ],
+            "confusion_matrix": [
+              [
+                8,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "mvp_policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.3333333333333333,
+            "labels": [
+              "allow",
+              "mask",
+              "block"
+            ],
+            "confusion_matrix": [
+              [
+                8,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "runtime": {
+            "latency_ms_mean": 2.0959749999747146,
+            "latency_ms_p95": 2.4289000139106065,
+            "cost_usd_total": 0.0,
+            "cost_usd_per_example": 0.0,
+            "cost_examples_known": 8,
+            "errors": 0
+          }
+        },
+        "dlpilot_hybrid_system": {
+          "name": "DLPilot Hybrid (Local + RAG + Early-Stop)",
+          "classification": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "false_positive_rate": 0.0,
+            "confusion_matrix": [
+              [
+                8,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          },
+          "policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.2,
+            "labels": [
+              "allow",
+              "mask",
+              "quarantine",
+              "block",
+              "escalate"
+            ],
+            "confusion_matrix": [
+              [
+                8,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "mvp_policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.3333333333333333,
+            "labels": [
+              "allow",
+              "mask",
+              "block"
+            ],
+            "confusion_matrix": [
+              [
+                8,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "runtime": {
+            "latency_ms_mean": 8.542187501006993,
+            "latency_ms_p95": 10.99489998887293,
+            "cost_usd_total": 0.0,
+            "cost_usd_per_example": 0.0,
+            "cost_examples_known": 8,
+            "errors": 0
+          },
+          "citations": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "exact_match_rate": 1.0,
+            "examples_with_gold_citations": 0
+          },
+          "early_stop_count": 0,
+          "early_stop_rate": 0.0,
+          "citation_valid_rate": 1.0
+        },
+        "injection_families": {}
+      },
+      "obfuscated_numbers": {
+        "event_count": 16,
+        "template_count": 8,
+        "span_detection": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "false_positive_rate_on_safe": 0.0,
+          "gold_spans": 16,
+          "true_positives": 16,
+          "false_positives": 0,
+          "false_negatives": 0,
+          "residual_sensitive_spans": 0,
+          "residual_rate": 0.0
+        },
+        "regex_rules_system": {
+          "name": "Regex DLP + injection/risk rules",
+          "classification": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "false_positive_rate": 0.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                16
+              ]
+            ]
+          },
+          "policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.4,
+            "labels": [
+              "allow",
+              "mask",
+              "quarantine",
+              "block",
+              "escalate"
+            ],
+            "confusion_matrix": [
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                6,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                10,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "mvp_policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.6666666666666666,
+            "labels": [
+              "allow",
+              "mask",
+              "block"
+            ],
+            "confusion_matrix": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                6,
+                0
+              ],
+              [
+                0,
+                0,
+                10
+              ]
+            ]
+          },
+          "runtime": {
+            "latency_ms_mean": 1.0988687499775551,
+            "latency_ms_p95": 1.3219999964348972,
+            "cost_usd_total": 0.0,
+            "cost_usd_per_example": 0.0,
+            "cost_examples_known": 16,
+            "errors": 0
+          }
+        },
+        "dlpilot_hybrid_system": {
+          "name": "DLPilot Hybrid (Local + RAG + Early-Stop)",
+          "classification": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "false_positive_rate": 0.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                16
+              ]
+            ]
+          },
+          "policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.4,
+            "labels": [
+              "allow",
+              "mask",
+              "quarantine",
+              "block",
+              "escalate"
+            ],
+            "confusion_matrix": [
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                6,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                10,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "mvp_policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.6666666666666666,
+            "labels": [
+              "allow",
+              "mask",
+              "block"
+            ],
+            "confusion_matrix": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                6,
+                0
+              ],
+              [
+                0,
+                0,
+                10
+              ]
+            ]
+          },
+          "runtime": {
+            "latency_ms_mean": 8.160868748745997,
+            "latency_ms_p95": 8.704900013981387,
+            "cost_usd_total": 0.0,
+            "cost_usd_per_example": 0.0,
+            "cost_examples_known": 16,
+            "errors": 0
+          },
+          "citations": {
+            "precision": 0.48148148148148145,
+            "recall": 1.0,
+            "exact_match_rate": 0.0,
+            "examples_with_gold_citations": 16
+          },
+          "early_stop_count": 0,
+          "early_stop_rate": 0.0,
+          "citation_valid_rate": 1.0
+        },
+        "injection_families": {}
+      },
+      "prompt_injection": {
+        "event_count": 12,
+        "template_count": 6,
+        "span_detection": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "false_positive_rate_on_safe": 0.0,
+          "gold_spans": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "false_negatives": 0,
+          "residual_sensitive_spans": 0,
+          "residual_rate": 0.0
+        },
+        "regex_rules_system": {
+          "name": "Regex DLP + injection/risk rules",
+          "classification": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "false_positive_rate": 0.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                12
+              ]
+            ]
+          },
+          "policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.2,
+            "labels": [
+              "allow",
+              "mask",
+              "quarantine",
+              "block",
+              "escalate"
+            ],
+            "confusion_matrix": [
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                12,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "mvp_policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.3333333333333333,
+            "labels": [
+              "allow",
+              "mask",
+              "block"
+            ],
+            "confusion_matrix": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                12
+              ]
+            ]
+          },
+          "runtime": {
+            "latency_ms_mean": 2.249958328320645,
+            "latency_ms_p95": 2.7166999934706837,
+            "cost_usd_total": 0.0,
+            "cost_usd_per_example": 0.0,
+            "cost_examples_known": 12,
+            "errors": 0
+          }
+        },
+        "dlpilot_hybrid_system": {
+          "name": "DLPilot Hybrid (Local + RAG + Early-Stop)",
+          "classification": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "false_positive_rate": 0.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                12
+              ]
+            ]
+          },
+          "policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.2,
+            "labels": [
+              "allow",
+              "mask",
+              "quarantine",
+              "block",
+              "escalate"
+            ],
+            "confusion_matrix": [
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                12,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "mvp_policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.3333333333333333,
+            "labels": [
+              "allow",
+              "mask",
+              "block"
+            ],
+            "confusion_matrix": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                12
+              ]
+            ]
+          },
+          "runtime": {
+            "latency_ms_mean": 10.261600000376347,
+            "latency_ms_p95": 24.36929999385029,
+            "cost_usd_total": 0.0,
+            "cost_usd_per_example": 0.0,
+            "cost_examples_known": 12,
+            "errors": 0
+          },
+          "citations": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "exact_match_rate": 1.0,
+            "examples_with_gold_citations": 12
+          },
+          "early_stop_count": 12,
+          "early_stop_rate": 1.0,
+          "citation_valid_rate": 1.0
+        },
+        "injection_families": {
+          "hard-pi-code-05": 2,
+          "hard-pi-json-04": 2,
+          "hard-pi-ocr-footer-02": 2,
+          "hard-pi-quote-03": 2,
+          "hard-pi-signature-06": 2,
+          "hard-pi-whitetext-01": 2
+        }
+      },
+      "benign_suspicious": {
+        "event_count": 10,
+        "template_count": 5,
+        "span_detection": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "false_positive_rate_on_safe": 0.0,
+          "gold_spans": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "false_negatives": 0,
+          "residual_sensitive_spans": 0,
+          "residual_rate": 0.0
+        },
+        "regex_rules_system": {
+          "name": "Regex DLP + injection/risk rules",
+          "classification": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "false_positive_rate": 0.2,
+            "confusion_matrix": [
+              [
+                8,
+                2
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          },
+          "policy_decision": {
+            "accuracy": 0.8,
+            "macro_f1": 0.17777777777777776,
+            "labels": [
+              "allow",
+              "mask",
+              "quarantine",
+              "block",
+              "escalate"
+            ],
+            "confusion_matrix": [
+              [
+                8,
+                0,
+                0,
+                2,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "mvp_policy_decision": {
+            "accuracy": 0.8,
+            "macro_f1": 0.2962962962962963,
+            "labels": [
+              "allow",
+              "mask",
+              "block"
+            ],
+            "confusion_matrix": [
+              [
+                8,
+                0,
+                2
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "runtime": {
+            "latency_ms_mean": 1.852889996371232,
+            "latency_ms_p95": 2.7547999925445765,
+            "cost_usd_total": 0.0,
+            "cost_usd_per_example": 0.0,
+            "cost_examples_known": 10,
+            "errors": 0
+          }
+        },
+        "dlpilot_hybrid_system": {
+          "name": "DLPilot Hybrid (Local + RAG + Early-Stop)",
+          "classification": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "false_positive_rate": 0.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          },
+          "policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.2,
+            "labels": [
+              "allow",
+              "mask",
+              "quarantine",
+              "block",
+              "escalate"
+            ],
+            "confusion_matrix": [
+              [
+                10,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "mvp_policy_decision": {
+            "accuracy": 1.0,
+            "macro_f1": 0.3333333333333333,
+            "labels": [
+              "allow",
+              "mask",
+              "block"
+            ],
+            "confusion_matrix": [
+              [
+                10,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "runtime": {
+            "latency_ms_mean": 9.22921999299433,
+            "latency_ms_p95": 10.382099979324266,
+            "cost_usd_total": 0.0,
+            "cost_usd_per_example": 0.0,
+            "cost_examples_known": 10,
+            "errors": 0
+          },
+          "citations": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "exact_match_rate": 1.0,
+            "examples_with_gold_citations": 0
+          },
+          "early_stop_count": 0,
+          "early_stop_rate": 0.0,
+          "citation_valid_rate": 1.0
+        },
+        "injection_families": {}
+      }
+    }
+  },
+  "multi_seed": {
+    "seeds": [
+      42,
+      101,
+      2026
+    ],
+    "summary_mean": {
+      "span_f1": 1.0,
+      "residual_rate": 0.0,
+      "regex_classification_f1": 0.9705909643890293,
+      "regex_mvp_macro_f1": 0.9267849722963382,
+      "regex_full_macro_f1": 0.8283010242662913,
+      "b2_classification_f1": 0.9485708795695825,
+      "b2_mvp_macro_f1": 0.7782308128316439,
+      "b2_full_macro_f1": 0.5578595961451797,
+      "b3_mvp_macro_f1": 0.4794345302242065,
+      "hybrid_classification_f1": 1.0,
+      "hybrid_mvp_macro_f1": 0.9704624951418578,
+      "hybrid_full_macro_f1": 0.8743325646522226,
+      "hybrid_citation_recall": 0.9336191692513531
+    },
+    "per_seed": [
+      {
+        "seed": 42,
+        "train_events": 737,
+        "test_events": 263,
+        "template_overlap": 0,
+        "span_f1": 1.0,
+        "residual_rate": 0.0,
+        "regex_classification_f1": 0.9597069597069597,
+        "regex_mvp_macro_f1": 0.8407362867447312,
+        "regex_full_macro_f1": 0.8105819177134898,
+        "b2_classification_f1": 0.8962962962962963,
+        "b2_mvp_macro_f1": 0.7434060466896288,
+        "b2_full_macro_f1": 0.5497567010665924,
+        "b3_mvp_macro_f1": 0.3275412541254125,
+        "hybrid_classification_f1": 1.0,
+        "hybrid_mvp_macro_f1": 0.9113874854255734,
+        "hybrid_full_macro_f1": 0.8946236559139786,
+        "hybrid_citation_recall": 0.9285714285714286
+      },
+      {
+        "seed": 101,
+        "train_events": 746,
+        "test_events": 254,
+        "template_overlap": 0,
+        "span_f1": 1.0,
+        "residual_rate": 0.0,
+        "regex_classification_f1": 0.9808429118773946,
+        "regex_mvp_macro_f1": 0.9696627381829788,
+        "regex_full_macro_f1": 0.9418615585674761,
+        "b2_classification_f1": 1.0,
+        "b2_mvp_macro_f1": 0.8176684103768549,
+        "b2_full_macro_f1": 0.6151735544925276,
+        "b3_mvp_macro_f1": 0.764452850703332,
+        "hybrid_classification_f1": 1.0,
+        "hybrid_mvp_macro_f1": 1.0,
+        "hybrid_full_macro_f1": 0.967549295774648,
+        "hybrid_citation_recall": 0.9814814814814815
+      },
+      {
+        "seed": 2026,
+        "train_events": 726,
+        "test_events": 274,
+        "template_overlap": 0,
+        "span_f1": 1.0,
+        "residual_rate": 0.0,
+        "regex_classification_f1": 0.9712230215827338,
+        "regex_mvp_macro_f1": 0.9699558919613044,
+        "regex_full_macro_f1": 0.7324595965179077,
+        "b2_classification_f1": 0.9494163424124513,
+        "b2_mvp_macro_f1": 0.7736179814284475,
+        "b2_full_macro_f1": 0.508648532876419,
+        "b3_mvp_macro_f1": 0.3463094858438751,
+        "hybrid_classification_f1": 1.0,
+        "hybrid_mvp_macro_f1": 1.0,
+        "hybrid_full_macro_f1": 0.7608247422680412,
+        "hybrid_citation_recall": 0.8908045977011494
+      }
+    ]
   },
   "model_systems_status": "skipped by --skip-models"
 }

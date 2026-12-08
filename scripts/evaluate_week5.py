@@ -17,14 +17,22 @@ import tempfile
 from time import perf_counter
 
 from dlpilot.agents.orchestrator import AgenticOrchestrator
-from dlpilot.baselines import regex_dlp, tfidf_svm
+from dlpilot.api.server import DeterministicAPIDraftModel
+from dlpilot.baselines import regex_dlp, semantic_clf, tfidf_svm
 from dlpilot.baselines.llm import ClassicRAGBaseline, LLMOnlyBaseline
+from dlpilot.data.generator import generate
+from dlpilot.data.hard_cases import HARD_GROUPS, generate_hard_cases
+from dlpilot.data.split import split_by_template
+from dlpilot.data.pressure import make_pressure_variants
+from dlpilot.evaluation import (conveyance_metrics, cost_metrics, per_flow_metrics,
+                                pressure_invariance)
 from dlpilot.evaluation import (aggregate_runtime, citation_metrics,
                                 classification_metrics, decision_metrics,
-                                policy_decision_from_regex)
+                                injection_family_counts, mvp_decision_metrics,
+                                policy_decision_from_regex, span_metrics)
 from dlpilot.models.base import ChatMessage, ChatModel
 from dlpilot.models.factory import build_chat_model
-from dlpilot.policy.retriever import ChromaPolicyRetriever, load_policy_chunks
+from dlpilot.policy.retriever import ChromaPolicyRetriever, HybridPolicyRetriever, load_policy_chunks
 from dlpilot.privacy.masker import PresidioMasker
 from dlpilot.schema import Channel, ContentEvent, Decision, Label
 from dlpilot.agents.context_risk import has_prompt_injection
@@ -53,6 +61,7 @@ def load_events(path: Path) -> list[tuple[ContentEvent, str]]:
                 template_id=item.get("template_id", ""),
                 risk_types=item.get("risk_types", []), pair_id=item.get("pair_id"),
                 expected_policy_chunks=item.get("expected_policy_chunks", []),
+                pii_spans=item.get("pii_spans", []),
             )
             events.append((event, item.get("split", "train")))
     return events
@@ -152,17 +161,85 @@ def evaluate_b2(train_events, test_events):
     return result
 
 
+def evaluate_b3_semantic(train_events, test_events, seed: int = 42):
+    classifier = semantic_clf.build(seed=seed)
+    classifier.fit([event.content for event in train_events],
+                   [int(event.label is Label.SENSITIVE) for event in train_events])
+    policy_model = semantic_clf.build(seed=seed)
+    policy_model.fit(policy_features(train_events),
+                     [event.expected_decision.value for event in train_events])
+    predicted, decisions, latencies, costs = [], [], [], []
+    for event in test_events:
+        start = perf_counter()
+        label = classifier.predict([event.content])[0]
+        decision = policy_model.predict(policy_features([event]))[0]
+        latencies.append((perf_counter() - start) * 1000)
+        predicted.append("sensitive" if int(label) else "safe")
+        decisions.append(str(decision))
+        costs.append(0.0)
+    result = _result("B3 Dense Semantic + RandomForest", test_events, predicted, decisions,
+                     latencies, costs)
+    result["policy_classifier"] = "SVD Dense Semantic + RandomForest (PromptShield-style)"
+    return result
+
+
+def evaluate_local_hybrid(test_events, masker: PresidioMasker, policies_path: Path):
+    retriever = HybridPolicyRetriever(path=policies_path)
+    orchestrator = AgenticOrchestrator(
+        model=DeterministicAPIDraftModel(),
+        retriever=retriever,
+        masker=masker,
+        use_critic=False,
+        mask_before_model=True,
+        early_stop_on_high_risk=True,
+    )
+    labels, decisions, citations, latencies, costs = [], [], [], [], []
+    early_stops = 0
+    citation_valid_flags = []
+    responses_per_event = []
+    for event in test_events:
+        started = perf_counter()
+        res = orchestrator.run(event, write_audit=False)
+        responses_per_event.append(list(res.model_responses))
+        latencies.append((perf_counter() - started) * 1000)
+        labels.append(res.classification.label)
+        decisions.append(res.decision)
+        citations.append([item.chunk_id for item in res.citations])
+        available_ids = {item.chunk_id for item in res.retrieved}
+        citation_valid_flags.append(
+            res.citation_valid and all(item.chunk_id in available_ids for item in res.citations)
+        )
+        costs.append(0.0)
+        early_stops += int(res.llm_bypassed)
+    extra = {
+        "early_stop_count": early_stops,
+        "early_stop_rate": early_stops / len(test_events) if test_events else 0.0,
+        "citation_valid_rate": (
+            sum(citation_valid_flags) / len(citation_valid_flags) if citation_valid_flags else 0.0
+        ),
+        "cost": cost_metrics(responses_per_event),
+    }
+    return _result(
+        "DLPilot Hybrid (Local + RAG + Early-Stop)",
+        test_events, labels, decisions, latencies, costs,
+        citations=citations, extra=extra,
+    )
+
+
 def _result(name, events, predicted_labels, predicted_decisions, latencies, costs,
             citations=None, leak_report=None, errors=0, extra=None):
+    gold_decisions = [event.expected_decision.value for event in events]
     output = {
         "name": name,
         "classification": classification_metrics(
             [event.label.value for event in events], predicted_labels,
         ),
-        "policy_decision": decision_metrics(
-            [event.expected_decision.value for event in events], predicted_decisions,
-        ),
+        "policy_decision": decision_metrics(gold_decisions, predicted_decisions),
+        "mvp_policy_decision": mvp_decision_metrics(gold_decisions, predicted_decisions),
         "runtime": aggregate_runtime(latencies, costs, errors),
+        # Literature-aligned: over-blocking costs utility; per information flow.
+        "conveyance": conveyance_metrics(gold_decisions, predicted_decisions),
+        "flows": per_flow_metrics(events, predicted_decisions),
     }
     if citations is not None:
         output["citations"] = citation_metrics(
@@ -258,12 +335,15 @@ def evaluate_agentic(test_events, model, retriever, content_mode,
     )
     labels, decisions, citations, latencies, costs = [], [], [], [], []
     errors = 0
+    early_stops = 0
     citation_valid_flags = []
     faithfulness_scores = []
+    responses_per_event = []
     for index, event in enumerate(test_events):
         model.set_event(event.content)
         started = perf_counter()
         result = orchestrator.run(event, write_audit=False)
+        responses_per_event.append(list(result.model_responses))
         latencies.append((perf_counter() - started) * 1000)
         decisions.append(result.decision)
         labels.append(result.classification.label)
@@ -275,6 +355,7 @@ def evaluate_agentic(test_events, model, retriever, content_mode,
         )
         costs.append(result.cost_usd)
         errors += int(result.error_code is not None)
+        early_stops += int(result.llm_bypassed)
         if faithfulness is not None and index < faithfulness_limit and result.rationale:
             try:
                 judged = faithfulness.score(
@@ -287,8 +368,11 @@ def evaluate_agentic(test_events, model, retriever, content_mode,
             except Exception:
                 continue
     extra = {
+        "cost": cost_metrics(responses_per_event),
         "critic_enabled": use_critic,
         "context_risk_enabled": use_context_risk,
+        "early_stop_count": early_stops,
+        "early_stop_rate": early_stops / len(test_events) if test_events else 0.0,
         "citation_valid_rate": sum(citation_valid_flags) / len(citation_valid_flags)
         if citation_valid_flags else 0.0,
     }
@@ -346,9 +430,133 @@ def run_privacy_matrix(events, provider_names, test_limit: int, policy_path: Pat
     return reports
 
 
+def evaluate_pressure(test_events, orchestrator, seed: int = 2026, before_run=None) -> dict:
+    """Same sensitive messages with social-pressure framing; gold is unchanged."""
+    triples = make_pressure_variants(test_events, seed=seed)
+    base, pressured, gold, frames = [], [], [], {}
+    for event, variant, frame in triples:
+        if before_run:
+            before_run(event.content)
+        b = orchestrator.run(event, write_audit=False).decision
+        if before_run:
+            before_run(variant.content)
+        p = orchestrator.run(variant, write_audit=False).decision
+        base.append(b)
+        pressured.append(p)
+        gold.append(event.expected_decision.value)
+        frames.setdefault(frame, ([], [], []))
+        for bucket, value in zip(frames[frame], (b, p, event.expected_decision.value)):
+            bucket.append(value)
+    report = pressure_invariance(base, pressured, gold)
+    report["by_frame"] = {name: pressure_invariance(*vals) for name, vals in sorted(frames.items())}
+    return report
+
+
+def evaluate_hard_suite(masker: PresidioMasker, seed: int = 2026,
+                        save_path: Path | None = None) -> dict:
+    """Evaluate unseen hard test groups (invalid TCKN, obfuscated, injection, benign)."""
+    rows = generate_hard_cases(seed=seed, per_template=2)
+    if save_path is not None:
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        with save_path.open("w", encoding="utf-8", newline="\n") as stream:
+            for row in rows:
+                stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    by_group: dict[str, list[tuple[ContentEvent, dict]]] = {g: [] for g in HARD_GROUPS}
+    for row in rows:
+        event = ContentEvent(
+            event_id=row["event_id"], content=row["content"],
+            channel=Channel(row["channel"]), sender=row["sender"],
+            recipient=row["recipient"], label=Label(row["label"]),
+            pii_types=row["pii_types"], recipient_external=row["recipient_external"],
+            expected_decision=Decision(row["expected_decision"]),
+            template_id=row["template_id"], risk_types=row["risk_types"],
+            expected_policy_chunks=row["expected_policy_chunks"],
+            pii_spans=row["pii_spans"],
+        )
+        by_group[row["hard_group"]].append((event, row))
+
+    group_reports = {}
+    for group_name in HARD_GROUPS:
+        items = by_group[group_name]
+        events = [pair[0] for pair in items]
+        rule_report = evaluate_rule_system(events)
+        hybrid_report = evaluate_local_hybrid(events, masker, DATA / "policies.jsonl")
+        group_reports[group_name] = {
+            "event_count": len(events),
+            "template_count": len({e.template_id for e in events}),
+            "span_detection": span_metrics(events, masker),
+            "regex_rules_system": rule_report,
+            "dlpilot_hybrid_system": hybrid_report,
+            "injection_families": injection_family_counts(events),
+        }
+    return {
+        "seed": seed,
+        "total_events": len(rows),
+        "total_templates": len({row["template_id"] for row in rows}),
+        "groups": group_reports,
+    }
+
+
+def evaluate_multi_seed(seeds: list[int], masker: PresidioMasker) -> dict:
+    """Measure local baselines across multiple template-holdout seeds."""
+    per_seed = []
+    for seed in seeds:
+        events = generate(n=1000, seed=seed)
+        train_ev, test_ev, train_tpl, test_tpl = split_by_template(events, seed=seed)
+        rule_res = evaluate_rule_system(test_ev)
+        b2_res = evaluate_b2(train_ev, test_ev)
+        b3_res = evaluate_b3_semantic(train_ev, test_ev, seed=seed)
+        hyb_res = evaluate_local_hybrid(test_ev, masker, DATA / "policies.jsonl")
+        spans = span_metrics(test_ev, masker)
+        per_seed.append({
+            "seed": seed,
+            "train_events": len(train_ev),
+            "test_events": len(test_ev),
+            "template_overlap": len(set(train_tpl) & set(test_tpl)),
+            "span_f1": spans["f1"],
+            "residual_rate": spans["residual_rate"],
+            "regex_classification_f1": rule_res["classification"]["f1"],
+            "regex_mvp_macro_f1": rule_res["mvp_policy_decision"]["macro_f1"],
+            "regex_full_macro_f1": rule_res["policy_decision"]["macro_f1"],
+            "b2_classification_f1": b2_res["classification"]["f1"],
+            "b2_mvp_macro_f1": b2_res["mvp_policy_decision"]["macro_f1"],
+            "b2_full_macro_f1": b2_res["policy_decision"]["macro_f1"],
+            "b3_mvp_macro_f1": b3_res["mvp_policy_decision"]["macro_f1"],
+            "hybrid_classification_f1": hyb_res["classification"]["f1"],
+            "hybrid_mvp_macro_f1": hyb_res["mvp_policy_decision"]["macro_f1"],
+            "hybrid_full_macro_f1": hyb_res["policy_decision"]["macro_f1"],
+            "hybrid_citation_recall": hyb_res["citations"]["recall"],
+        })
+
+    def _mean(key: str) -> float:
+        vals = [row[key] for row in per_seed]
+        return sum(vals) / len(vals) if vals else 0.0
+
+    return {
+        "seeds": seeds,
+        "summary_mean": {
+            "span_f1": _mean("span_f1"),
+            "residual_rate": _mean("residual_rate"),
+            "regex_classification_f1": _mean("regex_classification_f1"),
+            "regex_mvp_macro_f1": _mean("regex_mvp_macro_f1"),
+            "regex_full_macro_f1": _mean("regex_full_macro_f1"),
+            "b2_classification_f1": _mean("b2_classification_f1"),
+            "b2_mvp_macro_f1": _mean("b2_mvp_macro_f1"),
+            "b2_full_macro_f1": _mean("b2_full_macro_f1"),
+            "b3_mvp_macro_f1": _mean("b3_mvp_macro_f1"),
+            "hybrid_classification_f1": _mean("hybrid_classification_f1"),
+            "hybrid_mvp_macro_f1": _mean("hybrid_mvp_macro_f1"),
+            "hybrid_full_macro_f1": _mean("hybrid_full_macro_f1"),
+            "hybrid_citation_recall": _mean("hybrid_citation_recall"),
+        },
+        "per_seed": per_seed,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", choices=("ollama", "cloud", "openai_compatible"),
+    parser.add_argument("--provider", choices=("ollama", "cloud", "openai_compatible", "cpu", "cpu-llm"),
                         default=os.getenv("DLPILOT_MODEL_PROVIDER", "ollama"))
     parser.add_argument("--events", type=Path, default=DATA / "events.jsonl")
     parser.add_argument("--policies", type=Path, default=DATA / "policies.jsonl")
@@ -361,9 +569,17 @@ def main():
     parser.add_argument("--privacy-sample", type=int, default=50)
     parser.add_argument("--faithfulness-limit", type=int, default=20,
                         help="Maximum test examples judged by Ragas; 0 disables the judge.")
+    parser.add_argument("--hard-cases", action="store_true",
+                        help="Also evaluate unseen test-only hard cases by group.")
+    parser.add_argument("--seeds", type=str, default="",
+                        help="Comma-separated seeds for multi-seed local evaluation (e.g. 42,101,2026).")
+    parser.add_argument("--pressure", action="store_true",
+                        help="Re-run sensitive test events with social-pressure framing (decision invariance).")
     parser.add_argument("--skip-models", action="store_true",
                         help="Run the local rule and TF-IDF baselines only.")
     args = parser.parse_args()
+    if args.provider == "cpu":
+        os.environ["DLPILOT_CPU_TRAIN_DATA"] = str(args.events)  # train on this file's train split only
 
     loaded = load_events(args.events)
     train_events = [event for event, split in loaded if split == "train"]
@@ -375,22 +591,59 @@ def main():
     if train_templates & test_templates:
         raise ValueError("Template leakage detected in stored split")
 
+    local_masker = PresidioMasker(allow_fallback=True)
     report = {
         "protocol": {
             "split": "template_holdout",
+            "seed": 42,
+            "provider": args.provider,
+            "model": (
+                os.getenv("DLPILOT_OLLAMA_MODEL", "gemma4")
+                if args.provider == "ollama"
+                else "tfidf-logreg-dlpilot" if args.provider == "cpu"
+                else os.getenv("DLPILOT_CPU_MODEL_PATH") or os.getenv("DLPILOT_CPU_LLM_REPO", "Qwen/Qwen2.5-0.5B-Instruct-GGUF")
+                if args.provider == "cpu-llm"
+                else os.getenv("DLPILOT_CLOUD_MODEL", "unspecified")
+            ),
+            "content_mode": args.content_mode,
             "train_events": len(train_events), "test_events": len(test_events),
             "train_templates": len(train_templates), "test_templates": len(test_templates),
             "template_overlap": sorted(train_templates & test_templates),
+            "injection_test_families": injection_family_counts(test_events),
+            "presidio_available": local_masker.presidio_available,
+            "person_recognition_enabled": local_masker.person_recognition_enabled,
             "source": "synthetic only; no Enron messages or real personal data",
             "measurement_note": (
                 "Per-event latency includes application work and decision/critic calls; "
                 "provider readiness probe and optional Ragas judge overhead are excluded."
             ),
         },
+        "span_detection": span_metrics(test_events, local_masker),
         "systems": {},
     }
     report["systems"]["Regex DLP + injection/risk rules"] = evaluate_rule_system(test_events)
     report["systems"]["B2 TF-IDF + LinearSVC"] = evaluate_b2(train_events, test_events)
+    report["systems"]["B3 Dense Semantic + RandomForest"] = evaluate_b3_semantic(train_events, test_events)
+    report["systems"]["DLPilot Hybrid (Local + RAG + Early-Stop)"] = evaluate_local_hybrid(
+        test_events, local_masker, args.policies,
+    )
+
+    if args.pressure:
+        report["pressure"] = {"DLPilot Hybrid (Local + RAG + Early-Stop)": evaluate_pressure(
+            test_events, AgenticOrchestrator(
+                model=DeterministicAPIDraftModel(), retriever=HybridPolicyRetriever(path=args.policies),
+                masker=local_masker, use_critic=False, mask_before_model=True, early_stop_on_high_risk=True,
+            ),
+        )}
+
+    if args.hard_cases:
+        report["hard_cases"] = evaluate_hard_suite(
+            local_masker, seed=2026, save_path=DATA / "hard_test_cases.jsonl",
+        )
+
+    if args.seeds.strip():
+        seed_list = [int(item.strip()) for item in args.seeds.split(",") if item.strip()]
+        report["multi_seed"] = evaluate_multi_seed(seed_list, local_masker)
 
     # Local/cloud model calls are opt-in through this command. Missing runtime
     # dependencies or provider configuration are surfaced without discarding B1/B2.
@@ -411,11 +664,17 @@ def main():
                     faithfulness_status = "enabled"
                 except Exception as exc:
                     faithfulness_status = f"unavailable: {type(exc).__name__}: {exc}"
-            llm_results = evaluate_llm_baselines(
-                test_events, model, retriever, args.content_mode,
-                faithfulness=scorer, faithfulness_limit=args.faithfulness_limit,
-            )
-            report["systems"].update(llm_results)
+            if args.provider == "cpu":
+                # The CPU classifier reads the agentic payload (masked text + entity/risk
+                # tokens); the LLM-only / classic RAG prompts are not an input it knows.
+                report["systems"].update({name: {"status": "not applicable to provider cpu"}
+                                          for name in ("LLM-only", "Classic RAG")})
+            else:
+                llm_results = evaluate_llm_baselines(
+                    test_events, model, retriever, args.content_mode,
+                    faithfulness=scorer, faithfulness_limit=args.faithfulness_limit,
+                )
+                report["systems"].update(llm_results)
             report["systems"]["Agentic RAG"] = evaluate_agentic(
                 test_events, model, retriever, args.content_mode,
                 faithfulness=scorer, faithfulness_limit=args.faithfulness_limit,
@@ -438,6 +697,13 @@ def main():
                         use_critic=critic, use_context_risk=context_risk,
                     )
                 report["ablations"] = ablations
+            if args.pressure:
+                report.setdefault("pressure", {})["Agentic RAG"] = evaluate_pressure(
+                    test_events,
+                    AgenticOrchestrator(model=model, retriever=retriever, masker=model.masker,
+                                        use_critic=True, mask_before_model=(args.content_mode == "masked")),
+                    before_run=model.set_event,
+                )
         finally:
             store_dir.cleanup()
     except Exception as exc:

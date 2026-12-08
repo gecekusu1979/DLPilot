@@ -1,4 +1,4 @@
-#DLPilot
+# DLPilot
 
 DLPilot, Türkçe kurumsal e-postalarda hassas veri sızıntısı riskini azaltmak için hazırlanmış bir veri kaybı önleme (DLP) karar destek prototipidir. İçerik önce yerelde taranıp maskelenir; karar akışında kamuya açık politika parçaları, dil modeli ve deterministik denetimler birlikte kullanılır.
 
@@ -27,7 +27,45 @@ DLPilot, Türkçe kurumsal e-postalarda hassas veri sızıntısı riskini azaltm
 5. Karar modelini ve Critic aşamasını çalıştırır; şema, atıf ve deterministik politika tabanlarını doğrular.
 6. İzin ver, maskele veya engelle önerisi üretir. Riskli ve belirsiz durumlar insan incelemesine yönlendirilir.
 
-Agentic RAG akışı model çağrısından önce maskeleme yapacak biçimde tasarlanmıştır. E-posta gövdesi güvenilmeyen veri olarak ele alınır ve modelin araç erişimi kapalıdır. Prompt enjeksiyonu veya etkin gizli anahtarda çağrıyı atlayıp gönderimi durdurma hedefi, uygulama ve değerlendirme kapsamında ayrıca doğrulanmalıdır.
+Karar tabanlarına giren diğer sinyaller: kart CVV/son kullanma tarihi, toplu kişisel veri (aynı türden 10+ farklı değer), kişiye bağlı çalışan özlük verisi, proje kod adları ve içsel bilgi, belge gizlilik etiketi, açılamayan (şifreli) ek, kanarya kayıtlar; isteğe bağlı olarak zamana yayılan sızıntı (drip) ve gönderen risk seviyesi. Ayrıntılar KULLANIM.md bölüm 12'de.
+
+Agentic RAG akışı model çağrısından önce maskeleme yapacak biçimde tasarlanmıştır. E-posta gövdesi güvenilmeyen veri olarak ele alınır ve modelin araç erişimi kapalıdır. Prompt enjeksiyonu (`DLP-5`) veya etkin gizli anahtar (`DLP-4`) yerelde saptandığında model çağrısı atlanır (`early_stop_on_high_risk=True`), gönderim `block` ile durdurulur ve `pending_analyst` olarak insan incelemesine alınır.
+
+## Yeni Eklenen Bileşenler
+
+- **Erken durdurma (LLM bypass):** `src/dlpilot/agents/orchestrator.py` — yüksek riskli enjeksiyon ve gizli anahtarlarda 0 model çağrısı ile anında engelleme ve analist kuyruğu kaydı.
+- **Ayraçlı/bölünmüş numara tespiti:** `src/dlpilot/validators/checks.py`, `regex_dlp.py`, `masker.py` — tireli, boşluklu, noktalı ve satır sonu bölünmüş TCKN, TR IBAN ve kart doğrulama/maskeleme.
+- **Yazılı altın kural tablosu ve iki yazarlı inceleme:** `src/dlpilot/data/gold_rules.py` ve `scripts/review_labels.py`.
+- **Görülmemiş zor test grupları:** `src/dlpilot/data/hard_cases.py` (`invalid_tckn`, `obfuscated_numbers`, `prompt_injection`, `benign_suspicious`).
+- **Kurum bazlı (tenant) RAG izolasyonu:** `src/dlpilot/policy/retriever.py` (`visibility` / `tenant_id` filtresi).
+- **Yerel dosya/e-posta ayrıştırıcı:** `src/dlpilot/io/extractor.py` (`.eml`, `.docx`, `.txt`, `.json`, `.csv`, kod dosyaları).
+- **Otomatik değerlendirme raporu:** `scripts/generate_eval_report.py` → `reports/evaluation_summary.md`.
+- **Türkçe ad tespiti:** `src/dlpilot/privacy/turkish_names.py` — ek-farkındalıklı ad/soyad sözlüğü; isteğe bağlı BERTurk NER (`DLPILOT_TR_NER_MODEL`).
+- **Bağlam ve güven kademesi:** `src/dlpilot/privacy/context.py` — Purview tarzı 300 karakterlik anahtar kelime penceresi, yüksek/orta güven; VKN, MERSİS, pasaport ve plaka (`turkish_kvkk.py`).
+- **gitleaks kuralları:** `src/dlpilot/privacy/gitleaks_rules.py` + `rules/gitleaks.toml` (MIT, 216 kural), kurum allowlist'i (`DLPILOT_SECRET_ALLOWLIST`), CLI `--sarif`.
+- **Dolaylı enjeksiyon:** `agents/injection_detector.py` — yazar / alıntı / ek kanallarının ayrı puanlanması; isteğe bağlı DeBERTa/Prompt Guard sınıflandırıcısı (`DLPILOT_INJECTION_MODEL`).
+- **Dedektör dökümü ve izleme modu:** `/v1/inspect` yanıtında `detectors` alanı, `"mode": "monitor"`; CLI `dlpilot simulate` ile politika simülasyonu.
+- **Harici değerlendirme:** `scripts/evaluate_external.py` (Türkçe PII/injection setleri, F2, yanlış pozitif tuzak seti) ve `scripts/run_p0_evaluation.ps1`.
+- **Gerekçeli geçiş ve yanlış alarm bildirimi:** `src/dlpilot/feedback.py` — `/v1/events/{id}/override`, `/false-positive`, `dlpilot feedback`.
+- **Takma ad, kısmi maske, şifreli eşleme, Türkçe ek onarımı:** `privacy/pseudonymize.py`, `privacy/turkish_suffix.py`, `/v1/unmask`.
+- **EDM:** `privacy/edm.py`, `dlpilot edm-build` — kurumun kendi kayıtlarıyla anahtarlı özet eşleşmesi.
+- **KVKK md. 9 ve 72 saat:** `src/dlpilot/compliance.py`, `/v1/kvkk/*`, `dlpilot kvkk`.
+- **Yanlış alıcı ve SIEM:** `agents/recipient_check.py`, `src/dlpilot/export.py` (CEF/ECS, imzalı webhook).
+- **LLM güvenilirliği:** `agents/grounding.py` (re-ask, grounding, kalibrasyon), `scripts/calibrate_confidence.py`.
+- **Red-team ve literatür ölçütleri:** `scripts/redteam.py`, `redteam/promptfooconfig.yaml`, `data/pressure.py`, `evaluation.py` (conveyance, akış, maliyet).
+- **Benchmark paketi:** `scripts/build_benchmark.py` → `benchmark/trdlp-email-v1/` (şablon-holdout, veri kartı, sıralama tablosu, SHA-256).
+- **Canlı posta kancası:** `src/dlpilot/integrations/smtp_filter.py`, `dlpilot smtp-filter` (Postfix içerik filtresi; deliver / mask / karantina / reject).
+- **GenAI istem tarama:** `integrations/litellm_guardrail.py` (LiteLLM `pre_call` guardrail; istem, araç çağrısı ve araç sonucu).
+- **Öğrenilmiş NER ve parmak izi:** `privacy/learned_ner.py` (`DLPILOT_PII_NER_MODEL`), `privacy/fingerprint.py` (`dlpilot fingerprint-build`).
+- **Analist vakaları:** `src/dlpilot/analysts.py` — giriş, viewer/analyst/admin rolleri, yeni/atandı/kapandı, takma adlı gönderen; `privacy/secret_verify.py` (TruffleHog, varsayılan kapalı).
+- **Kart ayrıntıları, çalışan özlük verisi, kurumsal gizli bilgi:** `privacy/card_details.py` (CVV/SKT), `privacy/employee_records.py`, `privacy/business_secrets.py` (`data/project_codenames.txt`, içsel bilgi sözlüğü; SPK-106/107, TTK-55 özetleri).
+- **Toplu veri, taranamayan ek, gizlilik etiketi:** `agents/context_risk.py` (örnek sayısı eşiği, `DLPILOT_BULK_THRESHOLD`), `io/extractor.py` (şifreli zip/PDF/Office, iç içe arşiv sınırı, MSIP etiketi ve "GİZLİDİR" üst/alt bilgisi).
+- **Zamana yayılan sızıntı ve kullanıcı riski (isteğe bağlı):** `agents/drip.py` (`DLPILOT_DRIP=1`), `agents/user_risk.py` (`DLPILOT_USER_RISK=1`).
+- **Kanarya kayıtlar:** `privacy/edm.py`, `dlpilot canary-generate` — eşleşmede engel, risk 100 ve KVKK 72 saat kaydı.
+- **MCP ağ geçidi:** `integrations/mcp_gateway.py`, `dlpilot mcp-gateway -- <sunucu komutu>`.
+- **CPU karar motoru:** `models/cpu_model.py` (indirmesiz scikit-learn modeli, `--engine cpu`, `dlpilot cpu-train`), `models/cpu_llm.py` (isteğe bağlı küçük LLM, `cpu-llm` extra'sı, yoksa kural motoruna düşer).
+- **Arayüz:** açılış introsu (`ui/intro.py`, `DLPILOT_INTRO=0` kapatır), Türkçe/English ve Sistem/Açık/Koyu tema (`ui/strings.py`, `ui/theme.py`, `i18n.py`), `DLPilot_Baslat.bat`.
+- **Bildirim etkisi deneyi:** `scripts/build_notification_study.py` (deney paketi ve `--score`; gerçek katılımcı verisi yok).
 
 ## Veri ve gizlilik
 
@@ -39,13 +77,15 @@ Agentic RAG akışı model çağrısından önce maskeleme yapacak biçimde tasa
 
 ## Kurulum
 
-Python ortamında proje kök dizininden:
+Python ortamında proje kök dizininden. Proje OneDrive altındaysa sanal ortamı senkron dışında tutun (ör. `%USERPROFILE%\.venvs\dlpilot`):
 
 ```powershell
-pip install -e ".[rag,ui,evaluation]"
+python -m venv $env:USERPROFILE\.venvs\dlpilot
+& $env:USERPROFILE\.venvs\dlpilot\Scripts\Activate.ps1
+pip install -e ".[rag,ui,api,evaluation]"
 ```
 
-Yalnızca yerel tespit ve baseline geliştirmek için `pip install -e .` yeterlidir. Kişi adı tanıma için ayrıca `pip install -e ".[person-ner]"` ve `python -m spacy download en_core_web_sm` gerekir. SpaCy modeli yerel çalışır.
+Yalnızca yerel tespit ve baseline geliştirmek için `pip install -e .` yeterlidir. REST API ve Outlook deneme sunucusu `api` extra'sını (FastAPI, uvicorn), sertifika üretimi ve şifreli eşleme `crypto` extra'sını ister. Kişi adı tanıma için ayrıca `pip install -e ".[person-ner]"` ve `python -m spacy download en_core_web_sm` gerekir. SpaCy modeli yerel çalışır.
 
 ## Kullanım
 
@@ -60,11 +100,20 @@ Yerel Ollama sağlayıcısı ile karşılaştırmalı değerlendirme ve demoyu b
 ```powershell
 $env:DLPILOT_MODEL_PROVIDER = "ollama"
 $env:DLPILOT_OLLAMA_MODEL = "gemma4"
-python scripts/evaluate_week5.py --provider ollama --ablations
+python scripts/evaluate_week5.py --provider ollama --ablations --hard-cases --seeds 42,101,2026
+python scripts/review_labels.py --audit
+python scripts/generate_eval_report.py
 streamlit run src/dlpilot/ui/app.py
+uvicorn dlpilot.api.server:app --port 8000
+Get-Content ileti.txt | dlpilot scan - --external
+dlpilot verify-audit --path data/audit_log.jsonl
 ```
 
+Arayüzü Windows'ta tek tıkla açmak için proje kökündeki `DLPilot_Baslat.bat` kullanılabilir. Ollama olmadan dil modeli benzeri bir karar taslağı için `dlpilot scan - --engine cpu` ya da `DLPILOT_MODEL_PROVIDER=cpu` (indirme gerekmez). `dlpilot scan` bir `.jsonl` dosyasını tek bir ileti olarak tarar; etiketli veri kümesini satır satır çalıştırmak için `dlpilot simulate` ya da `scripts/evaluate_week5.py` kullanılır. Tüm komutlar: `dlpilot --help`.
+
 Bulut sağlayıcısı için `DLPILOT_MODEL_PROVIDER=cloud`, `DLPILOT_CLOUD_API_KEY`, `DLPILOT_CLOUD_MODEL` ve gerekirse `DLPILOT_CLOUD_BASE_URL` ayarlanır. Ham metin seçeneği yalnızca sentetik ve yalıtılmış değerlendirmede kullanılmalıdır.
+
+REST API, `DLPILOT_MODEL_PROVIDER` tanımlıysa o modeli (eleştirmen ajanı açık) kullanır; tanımlı değilse çevrimdışı deterministik karar motoruyla çalışır. Denetim kaydı ve Chroma dizinleri komut nereden çalıştırılırsa çalıştırılsın proje kökündeki `data/` altına yazılır; OneDrive kilitlenmelerini önlemek için `DLPILOT_DATA_DIR` ile OneDrive dışındaki bir klasöre yönlendirilebilir.
 
 ## Değerlendirme
 
@@ -79,12 +128,22 @@ Raporlanacak ölçütler arasında aralık precision/recall/F1, yanlış pozitif
 ## Kod yapısı
 
 ```text
-data/                 Sentetik olaylar, politika parçaları ve sonuç dosyaları
-scripts/              Veri üretimi ve değerlendirme komutları
-src/dlpilot/          Tespit, maskeleme, politika arama, ajanlar ve arayüz
+data/                 Sentetik olaylar, politika parçaları (TR/EN), kod adı şablonu ve sonuç dosyaları
+scripts/              Veri üretimi, değerlendirme, red-team ve bildirim deneyi komutları
+src/dlpilot/
+  agents/             Orkestratör, risk, rol/sinyal tabanları, drip, kullanıcı riski, enjeksiyon
+  privacy/            Tespit, maskeleme, takma ad, EDM/kanarya, kart, özlük, ticari sır
+  io/                 Dosya/e-posta/arşiv ayrıştırıcı, gizlilik etiketi
+  models/             Ollama, bulut, CPU (scikit-learn) ve CPU LLM sağlayıcıları
+  policy/             Politika deposu ve arama
+  api/                REST API
+  integrations/       SMTP filtresi, LiteLLM guardrail, MCP ağ geçidi, Outlook eklentisi ve paketi
+  ui/                 Streamlit arayüzü, tema, dil sözlüğü, intro
 tests/                Otomatik testler
-reports/              Yöntem ve deney notları
+reports/              Yöntem, deney notları ve ekran görüntüleri
+benchmark/            Benchmark paketi ve veri kartı
 DLPilot_Teslim/       Raporlar, veri/test planı ve şekiller
+yedek/                Son değişikliklerden önceki dosya kopyaları
 ```
 
 ## Testler
@@ -94,4 +153,8 @@ $env:PYTHONPATH = "src"
 python -m pytest tests
 ```
 
-Prompt enjeksiyonu test vektörleri `data/prompt_injection_cases.jsonl` içindedir. Presidio kurulu değilse buna bağlı testler ve tanıyıcılar devre dışı kalabilir; maskeleme ölçüm çıktısında kullanılan algılayıcı modu kontrol edilmelidir.
+8 Aralık 2026 itibarıyla 344 test geçer; red-team kapısı `python scripts/redteam.py` ile çalıştırılır. Prompt enjeksiyonu test vektörleri `data/prompt_injection_cases.jsonl` içindedir. Presidio kurulu değilse buna bağlı testler ve tanıyıcılar devre dışı kalabilir; maskeleme ölçüm çıktısında kullanılan algılayıcı modu kontrol edilmelidir.
+
+## Outlook eklentisi (deneysel)
+
+`src/dlpilot/integrations/outlook_addin/` altında Smart Alerts (`OnMessageSend`) tabanlı bir Outlook eklentisi var. `dlpilot outlook-package --url https://<sunucu>` kurulabilir zip paketini (`dist/DLPilot-Outlook-Eklenti.zip`, içinde Türkçe/İngilizce `KURULUM.md`) üretir; `dlpilot outlook-serve` eklentiyi ve API'yi https://localhost:8443 adresinde sunar, `test_harness.html` sayfası eklentiyi Outlook olmadan dener. Ayrıntılar: [outlook_addin/README.md](src/dlpilot/integrations/outlook_addin/README.md) ve KULLANIM.md bölüm 12. **Gerçek Outlook'ta denenmedi.**

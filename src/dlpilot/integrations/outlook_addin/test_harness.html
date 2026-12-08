@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DLPilot Outlook eklentisi — deneme sayfası</title>
+  <style>
+    body { font-family: "Segoe UI", system-ui, sans-serif; margin: 24px; max-width: 760px; color: #1b1b1f; }
+    h1 { font-size: 20px; } label { display: block; margin-top: 12px; font-weight: 600; }
+    input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }
+    textarea { min-height: 110px; } button { margin-top: 12px; padding: 8px 16px; font: inherit; cursor: pointer; }
+    .send { background: #0f6cbd; color: #fff; border: 0; border-radius: 4px; }
+    #alert { margin-top: 16px; padding: 12px; border-radius: 6px; display: none; white-space: pre-wrap; }
+    #alert.block { display: block; background: #fde7e9; border: 1px solid #c50f1f; }
+    #alert.allow { display: block; background: #dff6dd; border: 1px solid #107c10; }
+    .note { color: #555; font-size: 13px; }
+    fieldset { margin-top: 16px; }
+  </style>
+  <script>
+  /* A stand-in for the parts of Office.js that launchevent.js uses, so the real
+     handler runs here without Outlook. Nothing in this page exists in Outlook. */
+  (function () {
+    var session = {};
+    var handlers = {};
+    function ok(value) { return { status: "succeeded", value: value }; }
+    function recipients(id) {
+      return document.getElementById(id).value.split(/[;,]/).map(function (s) { return s.trim(); })
+        .filter(Boolean).map(function (a) { return { emailAddress: a }; });
+    }
+    window.Office = {
+      AsyncResultStatus: { Succeeded: "succeeded", Failed: "failed" },
+      CoercionType: { Text: "text" },
+      actions: { associate: function (name, fn) { handlers[name] = fn; } },
+      onReady: function (cb) { cb && cb({}); },
+      _handlers: handlers,
+      _session: session,
+      context: { mailbox: {
+        userProfile: { emailAddress: "deneme.kullanici@kurum.local" },
+        item: {
+          subject: { getAsync: function (cb) { cb(ok(document.getElementById("subject").value)); } },
+          body: { getAsync: function (type, cb) { cb(ok(document.getElementById("body").value)); } },
+          to: { getAsync: function (cb) { cb(ok(recipients("to"))); } },
+          cc: { getAsync: function (cb) { cb(ok([])); } },
+          bcc: { getAsync: function (cb) { cb(ok([])); } },
+          sessionData: {
+            getAsync: function (key, cb) { cb(ok(session[key] || "")); },
+            setAsync: function (key, value, cb) { session[key] = value; cb && cb(ok(null)); }
+          }
+        }
+      } }
+    };
+  })();
+  </script>
+  <script src="launchevent.js"></script>
+</head>
+<body>
+  <h1>DLPilot Outlook eklentisi — deneme sayfası</h1>
+  <p class="note">Bu sayfa Outlook değildir: eklentinin gerçek <code>launchevent.js</code> dosyası, Outlook'un
+  ileti nesnesini taklit eden küçük bir nesneyle çalıştırılır. "Gönder" Outlook'taki gönderme olayını (OnMessageSend) tetikler.</p>
+
+  <label for="to">Kime (virgülle ayırın)</label>
+  <input id="to" value="alici@disari-firma.com">
+  <label for="subject">Konu</label>
+  <input id="subject" value="Ödeme bilgisi">
+  <label for="body">İleti</label>
+  <textarea id="body">Kart: 4111 1111 1111 1111 SKT 12/27 CVV 123</textarea>
+  <button class="send" id="send" type="button">Gönder</button>
+
+  <div id="alert" role="status"></div>
+
+  <fieldset id="pane" hidden>
+    <legend>DLPilot kararı (görev bölmesi)</legend>
+    <label for="reason">Gerekçe (geçersiz kılmak için, en az 15 karakter)</label>
+    <textarea id="reason"></textarea>
+    <button id="override" type="button">Gerekçeyle gönder</button>
+    <button id="fp" type="button">Yanlış pozitif bildir</button>
+    <p id="paneStatus" class="note"></p>
+  </fieldset>
+
+  <script>
+  var lastEvent = null;
+  function show(kind, text) {
+    var box = document.getElementById("alert");
+    box.className = kind; box.textContent = text;
+  }
+  document.getElementById("send").onclick = function () {
+    show("", ""); document.getElementById("alert").style.display = "none";
+    Office._handlers.onMessageSendHandler({
+      completed: function (opts) {
+        document.getElementById("alert").style.display = "";
+        if (opts.allowEvent) {
+          show("allow", "Gönderildi: DLPilot iletiye izin verdi.");
+          document.getElementById("pane").hidden = true;
+        } else {
+          show("block", "Outlook uyarısı (Smart Alerts):\n" + opts.errorMessage);
+          document.getElementById("pane").hidden = !opts.commandId;
+          var actions = (JSON.parse(Office._session.dlpilotEvent || "{}").actions) || {};
+          // Same rule as taskpane.html: override only where the policy allows it
+          // (DLPILOT_OVERRIDABLE_DECISIONS, default "mask").
+          document.getElementById("override").disabled = !actions.can_override;
+          document.getElementById("fp").disabled = !actions.can_report_false_positive;
+          document.getElementById("paneStatus").textContent = actions.can_override ? "" :
+            "Bu karar politika gereği geçersiz kılınamaz; yanlış pozitif bildirebilirsiniz.";
+        }
+        window.lastCompletion = opts;
+      }
+    });
+  };
+  function post(path, body) {
+    return fetch(DLPILOT_API + path, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body) }).then(function (r) {
+        return r.json().then(function (d) { if (!r.ok) { throw new Error(d.detail || ("HTTP " + r.status)); } return d; });
+      });
+  }
+  function current() { return JSON.parse(Office._session.dlpilotEvent || "{}"); }
+  document.getElementById("override").onclick = function () {
+    var ev = current();
+    post("/v1/events/" + encodeURIComponent(ev.event_id) + "/override",
+         { justification: document.getElementById("reason").value, user: "deneme.kullanici@kurum.local" })
+      .then(function () {
+        Office._session.dlpilotOverride = ev.fingerprint;
+        document.getElementById("paneStatus").textContent = "Gerekçe kaydedildi. İletiyi yeniden gönderebilirsiniz.";
+      }).catch(function (e) { document.getElementById("paneStatus").textContent = "Kaydedilemedi: " + e.message; });
+  };
+  document.getElementById("fp").onclick = function () {
+    var ev = current();
+    post("/v1/events/" + encodeURIComponent(ev.event_id) + "/false-positive",
+         { comment: document.getElementById("reason").value, user: "deneme.kullanici@kurum.local" })
+      .then(function () { document.getElementById("paneStatus").textContent = "Yanlış pozitif bildirimi analiste iletildi."; })
+      .catch(function (e) { document.getElementById("paneStatus").textContent = "Bildirilemedi: " + e.message; });
+  };
+  </script>
+</body>
+</html>

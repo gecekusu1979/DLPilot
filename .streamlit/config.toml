@@ -1,0 +1,8 @@
+# The app sets the theme at runtime from Ayarlar > Görünüm (src/dlpilot/ui/app.py, THEME_OPTIONS):
+# light / dark use DLPilot's palette; "Sistem" leaves Streamlit's built-in theme, which follows the browser.
+[theme]
+base = "light"
+primaryColor = "#CF2E2E"
+backgroundColor = "#F5F4F2"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0C0E14"

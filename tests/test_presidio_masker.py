@@ -54,3 +54,22 @@ def test_presidio_builtin_person_recognizer_when_local_ner_model_is_installed():
         pytest.skip("Install en_core_web_sm to enable Presidio PERSON NER")
     _, findings = masker.mask("Please ask Jane Smith to review the draft.")
     assert any(item.entity_type == "PERSON" for item in findings)
+
+
+def test_turkish_headers_and_unit_names_are_not_masked_as_person():
+    masker = PresidioMasker()
+    if not masker.person_recognition_enabled:
+        pytest.skip("Install en_core_web_sm to enable Presidio PERSON NER")
+    text = "Konu: Finans Planlama\nMerhaba Lojistik Ekibi,\nTeşekkürler,\nİdari İşler"
+    masked, findings = masker.mask(text)
+    assert not [item for item in findings if item.entity_type == "PERSON"]
+    assert masked == text
+
+
+def test_line_initial_single_words_are_not_masked_as_person():
+    masker = PresidioMasker()
+    if not masker.person_recognition_enabled:
+        pytest.skip("Install en_core_web_sm to enable Presidio PERSON NER")
+    text = "Konu: Sigorta başvurusu\nSatış\nHesabım güncellendi.\nKonu: Müşteri kaydı"
+    _, findings = masker.mask(text)
+    assert not [item for item in findings if item.entity_type == "PERSON"]
