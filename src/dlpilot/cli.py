@@ -493,6 +493,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     verify = sub.add_parser("verify-audit", help="Verify SHA-256 hash chain of audit_log.jsonl")
     verify.add_argument("--path", type=Path, default=None)
+    analytics = sub.add_parser("analytics", help="Build a privacy-safe audit analytics report")
+    analytics.add_argument("--path", type=Path, default=None)
+    analytics.add_argument("--since", help="Include records from this ISO date/time")
+    analytics.add_argument("--until", help="Include records through this ISO date/time")
+    analytics.add_argument("--decision", action="append", default=[])
+    analytics.add_argument("--risk-type", action="append", default=[])
+    analytics.add_argument("--format", choices=("json", "csv"), default="json")
+    analytics.add_argument("--output", type=Path, default=None)
     return parser
 
 
@@ -530,6 +538,30 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_feedback(args)
     if args.command == "verify-audit":
         return _cmd_verify_audit(args)
+    if args.command == "analytics":
+        from .audit_analytics import analytics_report
+        from .paths import default_audit_path
+        try:
+            source_path = (args.path or default_audit_path()).resolve()
+            if args.output and args.output.resolve() == source_path:
+                raise ValueError("refusing to overwrite the source audit log")
+            report = analytics_report(
+                path=args.path,
+                decisions=args.decision,
+                risk_types=args.risk_type,
+                since=args.since,
+                until=args.until,
+                output_format=args.format,
+            )
+            if args.output:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(report, encoding="utf-8")
+            else:
+                print(report, end="")
+        except (OSError, ValueError) as exc:
+            print(f"analytics: {exc}", file=sys.stderr)
+            return 2
+        return 0
     if args.command == "fingerprint-build":
         return _cmd_fingerprint_build(args)
     if args.command == "analyst":

@@ -69,11 +69,15 @@ streamlit run src/dlpilot/ui/app.py
 & "$env:USERPROFILE\.venvs\dlpilot\Scripts\dlpilot.exe" scan ornek.eml --external
 & "$env:USERPROFILE\.venvs\dlpilot\Scripts\dlpilot.exe" scan klasor\ --json
 & "$env:USERPROFILE\.venvs\dlpilot\Scripts\dlpilot.exe" verify-audit
+& "$env:USERPROFILE\.venvs\dlpilot\Scripts\dlpilot.exe" analytics --since 2026-12-01 --until 2026-12-08
+& "$env:USERPROFILE\.venvs\dlpilot\Scripts\dlpilot.exe" analytics --format csv --output raporlar\denetim.csv
 ```
 
 `scan` dosya, klasör veya `-` (standart giriş) alır. Engel/karantina kararı çıkarsa çıkış kodu 2 olur (CI/otomasyonda kullanılabilir; kapatmak için `--no-fail-on-block`). `--write-audit` denetim kaydına yazar; `--engine cpu` indirmesiz CPU modelini kullanır. Bir `.jsonl` dosyası tek ileti gibi taranır; veri kümesini satır satır çalıştırmak için `dlpilot simulate` kullanın.
 
-Diğer komutlar (`dlpilot --help`): `simulate`, `edm-build`, `canary-generate`, `cpu-train`, `outlook-package`, `outlook-serve`, `mcp-gateway`, `kvkk`, `export`, `keygen`, `feedback`, `fingerprint-build`, `analyst`, `smtp-filter`, `verify-audit`.
+`analytics`, denetim kaydından yalnızca toplu istatistikli JSON raporu üretir; CSV dışa aktarımı mesaj gövdesini ve analist notlarını içermez. `--decision` ve `--risk-type` seçenekleri tekrarlanarak sonuç daraltılabilir. Tarih aralığı ISO biçimindedir ve `--until` günü dahildir. Komut yasal uygunluk kararı vermez; kayıtları otomatik silmez.
+
+Diğer komutlar (`dlpilot --help`): `simulate`, `edm-build`, `canary-generate`, `cpu-train`, `outlook-package`, `outlook-serve`, `mcp-gateway`, `kvkk`, `export`, `keygen`, `feedback`, `fingerprint-build`, `analyst`, `smtp-filter`, `verify-audit`, `analytics`.
 
 ## 7. REST API
 

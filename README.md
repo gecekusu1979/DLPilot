@@ -130,6 +130,7 @@ streamlit run src/dlpilot/ui/app.py
 uvicorn dlpilot.api.server:app --port 8000
 Get-Content ileti.txt | dlpilot scan - --external
 dlpilot verify-audit --path data/audit_log.jsonl
+dlpilot analytics --since 2026-12-01 --until 2026-12-08
 ```
 
 Arayüzü Windows'ta tek tıkla açmak için proje kökündeki `DLPilot_Baslat.bat` kullanılabilir. Ollama olmadan dil modeli benzeri bir karar taslağı için `dlpilot scan - --engine cpu` ya da `DLPILOT_MODEL_PROVIDER=cpu` (indirme gerekmez). `dlpilot scan` bir `.jsonl` dosyasını tek bir ileti olarak tarar; etiketli veri kümesini satır satır çalıştırmak için `dlpilot simulate` ya da `scripts/evaluate_week5.py` kullanılır. Tüm komutlar: `dlpilot --help`.
