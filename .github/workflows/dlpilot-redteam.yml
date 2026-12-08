@@ -19,7 +19,7 @@ jobs:
       - run: python -m pytest -q
       - name: Offline red-team gate (fails on regression)
         run: python scripts/redteam.py --json redteam-result.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: redteam-result
