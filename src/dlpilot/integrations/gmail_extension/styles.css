@@ -1,0 +1,121 @@
+:host {
+  all: initial;
+  color-scheme: light dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.panel {
+  width: min(370px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid #D8D5D1;
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: #0C0E14;
+  box-shadow: 0 8px 26px rgba(12, 14, 20, .2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #0C0E14;
+  font-size: 15px;
+}
+
+.status {
+  margin: 12px 0 4px;
+  color: #3D4552;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.status.success { color: #12663F; }
+.status.warning { color: #805000; }
+.status.error { color: #A52626; }
+
+.details {
+  margin: 4px 0 10px;
+  color: #4B5563;
+  overflow-wrap: anywhere;
+}
+
+button {
+  min-height: 34px;
+  margin: 4px 6px 0 0;
+  padding: 6px 9px;
+  border: 1px solid #C9CDD4;
+  border-radius: 4px;
+  background: #FFFFFF;
+  color: #0C0E14;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover { border-color: #CF2E2E; color: #9F2020; }
+button:focus-visible { outline: 2px solid #CF2E2E; outline-offset: 2px; }
+button[hidden], [hidden] { display: none !important; }
+
+.badge {
+  border-color: #CF2E2E;
+  background: #CF2E2E;
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.badge:hover { background: #B82424; color: #FFFFFF; }
+
+.preview {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #D8D5D1;
+}
+
+.preview label {
+  display: block;
+  margin: 10px 0 4px;
+  color: #0C0E14;
+  font-weight: 600;
+}
+
+.preview-field {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px;
+  border: 1px solid #C9CDD4;
+  border-radius: 4px;
+  background: #FFFFFF;
+  color: #0C0E14;
+  font: inherit;
+  resize: vertical;
+}
+
+@media (prefers-color-scheme: dark) {
+  .panel {
+    border-color: #3A404C;
+    background: #1B1E26;
+    color: #ECEBE8;
+  }
+  .header, .preview label { color: #ECEBE8; }
+  .status { color: #C9CDD4; }
+  .status.success { color: #4CC98C; }
+  .status.warning { color: #F0A93B; }
+  .status.error { color: #F06464; }
+  .details { color: #B7BEC9; }
+  button, .preview-field {
+    border-color: #3A404C;
+    background: #111318;
+    color: #ECEBE8;
+  }
+  button:hover { border-color: #F06464; color: #F8A0A0; }
+  .badge, .badge:hover {
+    border-color: #CF2E2E;
+    background: #CF2E2E;
+    color: #FFFFFF;
+  }
+  .preview { border-color: #3A404C; }
+}

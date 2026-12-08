@@ -87,6 +87,19 @@ def test_identifiers_require_keyword():
     assert scan_turkish_identifiers("Sipariş 1234567890 ve kod U12345678, 34 ABC 123") == []
 
 
+def test_vkn_accepts_common_five_five_grouping_with_checksum_and_context():
+    text = ("Vergi kimlik numarası 10089-39044; tedarikçi VKN 86737 33511; "
+            "vergi no 123-4567-890.")
+    found = scan_turkish_identifiers(text)
+    assert [text[f.start:f.end] for f in found if f.entity_type == "TR_VKN"] == [
+        "10089-39044", "86737 33511", "123-4567-890",
+    ]
+
+
+def test_vkn_five_five_grouping_still_requires_context():
+    assert not scan_turkish_identifiers("Sipariş 10089-39044")
+
+
 def test_passport_to_external_recipient_is_restricted():
     from dlpilot.agents.rbac import evaluate_role_policy
 

@@ -17,7 +17,7 @@ def _load_script():
 def test_fp_trap_set_has_no_sensitive_findings():
     masker = PresidioMasker(allow_fallback=True)
     strict = {"TCKN", "TR_IBAN", "CREDIT_CARD", "SECRET", "PERSON", "TR_PERSON",
-              "TR_VKN", "TR_PASSPORT", "TR_PLATE", "TR_MERSIS"}
+              "TR_VKN", "TR_PASSPORT", "TR_PLATE", "TR_MERSIS", "PHONE_NUMBER"}
     for item in build_fp_traps():
         found = {f.entity_type for f in masker.analyze(item["content"])}
         assert not (found & strict), (item["trap_id"], found & strict)

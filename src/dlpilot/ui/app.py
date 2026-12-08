@@ -19,9 +19,16 @@ import streamlit.components.v1 as components
 
 from dlpilot.agents.context_risk import has_prompt_injection
 from dlpilot.agents.orchestrator import AgenticOrchestrator, AuditLogger
+from dlpilot.audit_explorer import audit_records_csv, audit_table_rows, filter_audit_records
 from dlpilot.compliance import incident_status
+from dlpilot.data.generator import generate
+from dlpilot.data.split import split_by_template
+from dlpilot.evaluation_history import (
+    compare_evaluation_runs, load_evaluation_history, record_evaluation_run,
+)
 from dlpilot.feedback import (
-    MIN_JUSTIFICATION_CHARS, FeedbackError, feedback_options, record_false_positive, record_override,
+    MIN_JUSTIFICATION_CHARS, FeedbackError, feedback_options, feedback_stats,
+    record_false_positive, record_override,
 )
 from dlpilot.agents.rbac import VALID_ROLES
 from dlpilot.data.gold_rules import to_mvp_decision
@@ -34,6 +41,13 @@ from dlpilot.policy.retriever import (
     InMemoryPolicyRetriever,
     load_policy_chunks,
 )
+from dlpilot.policy.simulation import (
+    serialize_candidate_rule, simulate_policy_change, simulate_rule_set,
+)
+from dlpilot.policy.rules import (
+    find_rule_conflicts, load_policy_history, new_rule_id, normalize_rule,
+    rollback_policy_version, rules_digest, save_policy_version,
+)
 from dlpilot.privacy.masker import PresidioMasker
 from dlpilot.privacy.rewriter import rewrite_for_privacy
 from dlpilot.schema import Channel, ContentEvent, Decision, Label
@@ -43,6 +57,15 @@ from dlpilot.ui.strings import LANGS, THEME_LABELS, THEMES, document_name, load_
 from dlpilot.ui.theme import CURSOR_JS, theme_css
 
 EVENTS_PATH = DATA_DIR / "events.jsonl"
+
+
+@st.cache_data(show_spinner=False)
+def policy_simulation_events():
+    """A stable, template-held-out synthetic corpus for local policy comparisons."""
+    events = generate(n=400, seed=42)
+    _, test_events, _, _ = split_by_template(events, seed=42)
+    return test_events
+
 
 # UI settings: the file is the source of truth (re-read every run, so open tabs agree);
 # a session-only choice is kept when the file could not be written.
@@ -235,6 +258,32 @@ class OfflineRuleAssistantModel:
         )
 
 
+@st.cache_data(show_spinner=False)
+def cached_policy_simulation(data_types: tuple[str, ...], recipient_scope: str, action: str) -> dict:
+    return simulate_policy_change(
+        policy_simulation_events(),
+        data_types,
+        recipient_scope,
+        action,
+        model_factory=OfflineRuleAssistantModel,
+    )
+
+
+@st.cache_data(show_spinner=False)
+def cached_rule_set_simulation(
+    rules_json: str,
+    baseline_rules_json: str,
+    baseline_version_id: str | None,
+) -> dict:
+    return simulate_rule_set(
+        policy_simulation_events(),
+        json.loads(rules_json),
+        model_factory=OfflineRuleAssistantModel,
+        baseline_rules=json.loads(baseline_rules_json),
+        baseline_version_id=baseline_version_id,
+    )
+
+
 @st.cache_resource(show_spinner=False)
 def cpu_llm_model():
     return build_chat_model("cpu-llm")
@@ -391,8 +440,9 @@ def render_risk(risk) -> str:
 
 def render_citations(citations, unverified=frozenset()) -> str:
     if not citations:
-        return (f'<p class="dp-muted">{html.escape(t("Bu karar için bir politika maddesine atıf yapılmadı. "
-                                                     "Atıf olmaması denetim kaydında görünür."))}</p>')
+        notice = t("Bu karar için bir politika maddesine atıf yapılmadı. "
+                   "Atıf olmaması denetim kaydında görünür.")
+        return f'<p class="dp-muted">{html.escape(notice)}</p>'
     items = []
     for item in citations:
         source = html.escape(item.source_url or "")
@@ -494,11 +544,12 @@ masker = local_masker()
 audit_path = default_audit_path()
 audit_logger = AuditLogger(audit_path, masker=masker)
 
-tab_inspect, tab_batch, tab_queue, tab_eval = st.tabs([
+tab_inspect, tab_batch, tab_queue, tab_audit, tab_eval = st.tabs([
     t("1. E-posta / Dosya Denetimi"),
     t("2. Toplu Çoklu Dosya Tarama"),
     t("3. Analist İnceleme Kuyruğu"),
-    t("4. Değerlendirme ve Metrikler"),
+    t("4. Denetim Günlüğü"),
+    t("5. Değerlendirme ve Metrikler"),
 ])
 
 with tab_inspect:
@@ -658,6 +709,61 @@ with tab_inspect:
         st.markdown("##### " + t("Dayanak politika maddeleri"))
         grounding = result.grounding or {}
         unverified = set(grounding.get("unsupported_citations") or ()) | set(grounding.get("unknown_citations") or ())
+        with st.expander(t("Karar nasıl oluştu?")):
+            st.markdown("**" + t("Saptanan bulgular") + "**")
+            if result.findings:
+                st.html(render_findings(result.findings))
+            else:
+                st.caption(t("Hassas bulgu saptanmadı."))
+            if result.classification.risk_types:
+                risk_labels = ", ".join(
+                    factor_label(item, LANG) for item in result.classification.risk_types
+                )
+                st.caption(t("Risk sinyalleri: {items}", items=risk_labels))
+
+            st.markdown("**" + t("Karar adımları") + "**")
+            trace_stage_labels = {
+                "model": "Model önerisi",
+                "fallback": "Güvenli varsayılan",
+                "policy_floor": "Deterministik politika tabanı",
+                "quality_floor": "Gerekçe ve atıf denetimi",
+                "adaptive_floor": "Risk sıkılaştırması",
+                "early_stop": "Yerel erken durdurma",
+                "canary": "Kanarya eşleşmesi",
+                "custom_policy_rule": "Yayımlanmış özel kural",
+            }
+            cited_by_id = {item.chunk_id: item for item in result.citations}
+            trace = getattr(result, "decision_trace", ())
+            if not trace:
+                st.caption(t("Karar adımı ayrıntısı bulunmuyor."))
+            for step in trace:
+                st.markdown(
+                    f'**{t(trace_stage_labels.get(step.stage, "Ek karar adımı"))}** · '
+                    f'{decision_name(step.decision)}'
+                )
+                safe_rationale = masker.mask(
+                    rationale_for(step.rationale, LANG), preserve_map=True,
+                ).masked_text
+                st.write(safe_rationale)
+                if step.stage == "custom_policy_rule" and result.applied_custom_rule_ids:
+                    st.caption(t(
+                        "Etkili kural kimlikleri: {ids}",
+                        ids=", ".join(result.applied_custom_rule_ids),
+                    ))
+                if step.citation_ids:
+                    labels = []
+                    for chunk_id in step.citation_ids:
+                        citation = cited_by_id.get(chunk_id)
+                        title = citation.localized(LANG)[0] if citation else ""
+                        verification = f" ({t('doğrulanamadı')})" if chunk_id in unverified else ""
+                        labels.append(f"{chunk_id} · {title}{verification}" if title else chunk_id + verification)
+                    st.caption(t("Dayanak maddeler: {items}", items=", ".join(labels)))
+            if result.custom_policy_version:
+                st.caption(t(
+                    "Etkin özel politika sürümü: {version} · {digest}",
+                    version=result.custom_policy_version,
+                    digest=(result.custom_policy_sha256 or "")[:12],
+                ))
         st.html(render_citations(result.citations, unverified))
         validity = t("geçerli") if (result.citation_valid and not unverified) else t("doğrulanamadı")
         st.caption(t("Atıflar {validity} · Tam karar: {decision} · Model süresi {ms} ms · Denetim kaydı: `{path}`",
@@ -910,6 +1016,83 @@ with tab_queue:
             for row in reversed(reviewed[-30:])
         ], use_container_width=True, hide_index=True)
 
+with tab_audit:
+    st.subheader(t("Denetim Günlüğü"))
+    integrity = audit_logger.verify_integrity()
+    if integrity.valid:
+        st.success(t("SHA-256 zinciri geçerli · Kayıt sayısı: {n}",
+                     n=integrity.record_count))
+    else:
+        st.error(t("Denetim zinciri doğrulanamadı · Bozuk satır: {index}",
+                   index=integrity.broken_index))
+
+    audit_records = list(audit_logger.iter_records())
+    decision_options = sorted({str(row.get("decision")) for row in audit_records if row.get("decision")})
+    state_options = sorted({str(row.get("review_state")) for row in audit_records if row.get("review_state")})
+    risk_options = sorted({
+        risk_type for row in audit_records for risk_type in (row.get("risk_types") or [])
+    })
+    state_labels = {
+        "pending_analyst": "Analist bekliyor",
+        "approved": "Onaylandı",
+        "rejected": "Reddedildi",
+    }
+
+    filter_col1, filter_col2, filter_col3 = st.columns(3)
+    with filter_col1:
+        decision_filter = st.multiselect(
+            t("Karara göre filtrele"), decision_options,
+            format_func=decision_name, key="audit_decision_filter",
+        )
+    with filter_col2:
+        state_filter = st.multiselect(
+            t("İnceleme durumuna göre filtrele"), state_options,
+            format_func=lambda value: t(state_labels.get(value, value)),
+            key="audit_state_filter",
+        )
+    with filter_col3:
+        risk_filter = st.multiselect(
+            t("Risk türüne göre filtrele"), risk_options, key="audit_risk_filter",
+        )
+    event_query = st.text_input(t("Olay kimliğinde ara"), key="audit_event_query")
+    filtered_records = filter_audit_records(
+        audit_records,
+        decisions=decision_filter,
+        review_states=state_filter,
+        risk_types=risk_filter,
+        event_query=event_query,
+    )
+    st.caption(t("{shown} / {total} kayıt gösteriliyor.",
+                 shown=len(filtered_records), total=len(audit_records)))
+    if filtered_records:
+        table_rows = audit_table_rows(filtered_records)
+        st.dataframe([
+            {
+                t("Zaman"): row["timestamp"],
+                t("Olay kimliği"): row["event_id"],
+                t("Tür"): t(RECORD_TYPES.get(row["record_type"], "Karar")),
+                t("Karar"): decision_name(row["decision"]),
+                t("İnceleme durumu"): t(state_labels.get(row["review_state"], row["review_state"])),
+                t("Risk puanı"): row["risk_score"],
+                t("Risk seviyesi"): t(RISK_TIERS.get(row["risk_tier"], row["risk_tier"])),
+                t("Risk türleri"): row["risk_types"],
+                t("Hassas veri türleri"): row["pii_types"],
+                t("Politika maddeleri"): row["citations"],
+                t("Model çağrısı"): row["model_calls"],
+            }
+            for row in table_rows
+        ], use_container_width=True, hide_index=True)
+    else:
+        st.info(t("Filtrelerle eşleşen denetim kaydı yok."))
+    st.download_button(
+        t("Filtrelenmiş kayıtları CSV indir"),
+        data=audit_records_csv(filtered_records),
+        file_name="dlpilot_audit_filtered.csv",
+        mime="text/csv",
+        disabled=not filtered_records,
+    )
+    st.caption(t("Dışa aktarma yalnızca teknik meta verileri içerir; ileti gövdesi, gerekçe ve analist notları eklenmez."))
+
 with tab_eval:
     st.subheader(t("Tekrarlanabilir Değerlendirme Özeti"))
     week5_path = DATA_DIR / "week5_results.json"
@@ -975,8 +1158,547 @@ with tab_eval:
         if ms:
             st.markdown("### " + t("Çoklu Tohum Sonuçları ({seeds})", seeds=", ".join(map(str, ms["seeds"]))))
             st.dataframe(ms["per_seed"], use_container_width=True, hide_index=True)
+
+        if st.button(t("Mevcut sonucu geçmişe kaydet"), key="save_evaluation_history"):
+            entry = record_evaluation_run(week5)
+            st.success(t("Değerlendirme geçmişe kaydedildi · {id}", id=entry["run_id"]))
     else:
         st.info(t("Değerlendirme sonuç dosyası bulunamadı. `python scripts/evaluate_week5.py --skip-models --hard-cases --seeds 42,101,2026` çalıştırın."))
+
+    st.markdown("### " + t("Değerlendirme geçmişi ve politika karşılaştırması"))
+    try:
+        history = load_evaluation_history()
+    except (OSError, ValueError) as exc:
+        st.error(t("Değerlendirme geçmişi okunamadı: {exc}", exc=exc))
+        history = []
+    if history:
+        history_rows = []
+        for entry in reversed(history):
+            metrics = entry.get("metrics") or {}
+            history_rows.append({
+                t("Çalıştırma"): entry["run_id"],
+                t("Zaman"): entry.get("timestamp", ""),
+                t("Sağlayıcı"): entry.get("provider", ""),
+                t("Model"): entry.get("model", ""),
+                t("Politika özeti"): (entry.get("policy_sha256") or "—")[:12],
+                t("Span F1"): metrics.get("span_f1"),
+                t("Hibrit Macro-F1"): metrics.get("hybrid_mvp_macro_f1"),
+                t("Hibrit FPR"): metrics.get("hybrid_fpr"),
+                t("Ort. gecikme (ms)"): metrics.get("hybrid_latency_ms"),
+            })
+        st.dataframe(history_rows, use_container_width=True, hide_index=True)
+    else:
+        st.info(t("Henüz değerlendirme geçmişi yok. Yeni bir koşu `data` çalışma klasörüne otomatik eklenir."))
+
+    if len(history) >= 2:
+        run_options = [entry["run_id"] for entry in reversed(history)]
+        labels = {
+            entry["run_id"]: f'{entry.get("timestamp", "")[:19]} · '
+                             f'{entry.get("provider", "")}/{entry.get("model", "")} · {entry["run_id"]}'
+            for entry in history
+        }
+        compare_col1, compare_col2 = st.columns(2)
+        with compare_col1:
+            baseline_id = st.selectbox(
+                t("Baz alınacak çalıştırma"), run_options, index=1,
+                format_func=lambda value: labels[value], key="evaluation_baseline",
+            )
+        with compare_col2:
+            candidate_id = st.selectbox(
+                t("Aday çalıştırma"), run_options, index=0,
+                format_func=lambda value: labels[value], key="evaluation_candidate",
+            )
+        baseline = next(entry for entry in history if entry["run_id"] == baseline_id)
+        candidate = next(entry for entry in history if entry["run_id"] == candidate_id)
+        if baseline_id == candidate_id:
+            st.info(t("Karşılaştırma için iki farklı çalıştırma seçin."))
+        else:
+            try:
+                comparison = compare_evaluation_runs(baseline, candidate)
+            except ValueError as exc:
+                st.warning(t("Politika karşılaştırması yapılamadı: {exc}", exc=exc))
+            else:
+                if comparison["event_level_available"]:
+                    c1, c2, c3 = st.columns(3)
+                    c1.metric(t("Kararı değişen örnek"), comparison["changed"])
+                    c2.metric(t("Düzeltilen hata"), comparison["fixed"])
+                    c3.metric(t("Yeni hata"), comparison["regressed"])
+                    if comparison["changes"]:
+                        st.dataframe([
+                            {
+                                t("Olay kimliği"): row["event_id"],
+                                t("Beklenen"): decision_name(row["expected"]),
+                                t("Önce"): decision_name(row["baseline"]),
+                                t("Sonra"): decision_name(row["candidate"]),
+                                t("Sonuç"): t({
+                                    "fixed": "Düzeldi",
+                                    "regressed": "Geriledi",
+                                    "changed": "Değişti",
+                                }[row["outcome"]]),
+                            }
+                            for row in comparison["changes"]
+                        ], use_container_width=True, hide_index=True)
+                    else:
+                        st.success(t("Test kümesindeki kararlar değişmedi."))
+                else:
+                    st.info(t("Bu geçmiş kayıtlarında örnek bazlı karar yok; yalnızca toplu metrik farkı gösteriliyor."))
+                if comparison["metric_deltas"]:
+                    st.dataframe([
+                        {t("Ölçüt"): key, t("Fark (aday - baz)"): round(value, 6)}
+                        for key, value in sorted(comparison["metric_deltas"].items())
+                    ], use_container_width=True, hide_index=True)
+
+    st.markdown("### " + t("Politika Değişikliği Simülatörü"))
+    st.caption(t(
+        "Aday kuralın etkisini sentetik test iletilerinde görün; ayar değişince regresyon kontrolü otomatik çalışır."
+    ))
+    st.info(t(
+        "Gölge çalıştırma: test iletileri yerelde işlenir ve kaydedilmez. Aday kural mevcut karardan sonra "
+        "yalnızca TCKN, IBAN veya kart eşleşmelerini değiştirir; aktif politikayı veya gizli anahtar/enjeksiyon "
+        "engellerini değiştirmez."
+    ))
+    simulator_type_labels = {
+        "tckn": "TC kimlik numarası",
+        "iban": "IBAN",
+        "card": "Kart numarası",
+    }
+    candidate_types = st.multiselect(
+        t("Tespit türleri"),
+        options=list(simulator_type_labels),
+        default=["tckn"],
+        format_func=lambda value: t(simulator_type_labels[value]),
+        key="policy_simulation_types",
+    )
+    scope_labels = {
+        "any": "Tüm alıcılar",
+        "external": "Yalnız kurum dışı alıcılar",
+        "internal": "Yalnız kurum içi alıcılar",
+    }
+    scope_col, action_col = st.columns(2)
+    recipient_scope = scope_col.selectbox(
+        t("Alıcı kapsamı"),
+        options=list(scope_labels),
+        index=1,
+        format_func=lambda value: t(scope_labels[value]),
+        key="policy_simulation_scope",
+    )
+    candidate_action = action_col.selectbox(
+        t("Aday karar"),
+        options=["allow", "mask", "quarantine", "block", "escalate"],
+        index=2,
+        format_func=decision_name,
+        key="policy_simulation_action",
+    )
+    if candidate_types:
+        st.download_button(
+            t("Aday kural taslağını indir"),
+            data=serialize_candidate_rule(candidate_types, recipient_scope, candidate_action),
+            file_name="dlpilot-policy-candidate-rule.json",
+            mime="application/json",
+            key="download_policy_candidate_rule",
+        )
+    else:
+        st.warning(t("Simülasyon için en az bir tespit türü seçin."))
+
+    if candidate_types:
+        with st.spinner(t("Sentetik test iletileri yerelde karşılaştırılıyor…")):
+            result = cached_policy_simulation(
+                tuple(sorted(candidate_types)),
+                recipient_scope,
+                candidate_action,
+            )
+        metric1, metric2, metric3, metric4 = st.columns(4)
+        metric1.metric(t("Test iletisi"), result["evaluated"])
+        metric2.metric(t("Kararı değişen örnek"), result["decision_changes"])
+        accuracy_delta = result["candidate_accuracy"] - result["baseline_accuracy"]
+        metric3.metric(
+            t("Aday karar doğruluğu"),
+            f'{result["candidate_accuracy"]:.1%}',
+            delta=f"{accuracy_delta:+.1%}",
+        )
+        false_stop_delta = result["candidate_false_stops"] - result["baseline_false_stops"]
+        metric4.metric(
+            t("Yanlış durdurma (baz → aday)"),
+            f'{result["baseline_false_stops"]} → {result["candidate_false_stops"]}',
+            delta=f"{false_stop_delta:+d}",
+            delta_color="inverse",
+        )
+        st.caption(t(
+            "Düzelen: {fixed} · Gerileyen: {regressed} · Aday kural özeti: {digest}",
+            fixed=result["fixed"], regressed=result["regressed"],
+            digest=result["candidate_rule_sha256"][:12],
+        ))
+        regressed = (
+            result["regressed"] > 0
+            or result["candidate_false_stops"] > result["baseline_false_stops"]
+            or result["candidate_accuracy"] < result["baseline_accuracy"]
+        )
+        if regressed:
+            st.warning(t(
+                "Regresyon uyarısı: {regressed} karar geriledi; yanlış durdurma {before} → {after}.",
+                regressed=result["regressed"],
+                before=result["baseline_false_stops"],
+                after=result["candidate_false_stops"],
+            ))
+        else:
+            st.success(t(
+                "Otomatik regresyon kontrolü tamamlandı; {fixed} hata düzeldi ve ölçütlerde gerileme yok.",
+                fixed=result["fixed"],
+            ))
+        if result["changes"]:
+            st.dataframe([
+                {
+                    t("Olay kimliği"): row["event_id"],
+                    t("Beklenen"): decision_name(row["expected"]),
+                    t("Önce"): decision_name(row["baseline"]),
+                    t("Sonra"): decision_name(row["candidate"]),
+                    t("Sonuç"): t({
+                        "fixed": "Düzeldi",
+                        "regressed": "Geriledi",
+                        "changed": "Değişti",
+                    }[row["outcome"]]),
+                }
+                for row in result["changes"]
+            ], use_container_width=True, hide_index=True)
+        else:
+            st.info(t("Test kümesindeki kararlar değişmedi."))
+
+    st.markdown("### " + t("Kural Oluşturucu ve Sürümler"))
+    try:
+        policy_store = load_policy_history()
+    except (OSError, ValueError) as exc:
+        st.error(t("Politika sürüm geçmişi okunamadı: {exc}", exc=exc))
+        policy_store = None
+
+    if policy_store is not None:
+        versions = policy_store["versions"]
+        active_version_id = policy_store["active_version"]
+        active_version = next(
+            (version for version in versions if version["version_id"] == active_version_id),
+            None,
+        )
+        active_rules = active_version["rules"] if active_version else []
+        st.caption(t(
+            "Etkin politika sürümü: {version} · {count} ek kural",
+            version=active_version_id or "v0",
+            count=len(active_rules),
+        ))
+        notice = st.session_state.pop("policy_version_notice", None)
+        if notice:
+            st.success(t(notice[0], version=notice[1]))
+
+        if "custom_policy_draft_rules" not in st.session_state:
+            st.session_state["custom_policy_draft_rules"] = active_rules
+        draft_rules = st.session_state["custom_policy_draft_rules"]
+        try:
+            draft_rules = [normalize_rule(rule) for rule in draft_rules]
+        except ValueError as exc:
+            st.error(t("Kural taslağı geçersiz: {exc}", exc=exc))
+            draft_rules = []
+
+        with st.expander(t("Kural oluşturucu"), expanded=True):
+            st.caption(t(
+                "Seçili değerler kendi grubunda OR, veri türü/alıcı/rol/kanal grupları arasında AND ile eşleşir. "
+                "Özel kurallar yalnızca kararı sıkılaştırabilir."
+            ))
+            with st.form("custom_policy_rule_builder", clear_on_submit=True):
+                rule_name = st.text_input(t("Kural adı"), max_chars=80)
+                type_labels = {
+                    "tckn": "TC kimlik numarası",
+                    "iban": "IBAN",
+                    "card": "Kart numarası",
+                }
+                selected_types = st.multiselect(
+                    t("Tespit türleri"),
+                    options=list(type_labels),
+                    default=["tckn"],
+                    format_func=lambda value: t(type_labels[value]),
+                )
+                scope_labels = {
+                    "any": "Tüm alıcılar",
+                    "external": "Yalnız kurum dışı alıcılar",
+                    "internal": "Yalnız kurum içi alıcılar",
+                }
+                rule_scope = st.selectbox(
+                    t("Alıcı kapsamı"),
+                    options=list(scope_labels),
+                    format_func=lambda value: t(scope_labels[value]),
+                )
+                selected_roles = st.multiselect(
+                    t("Gönderen rolleri (boş = tümü)"),
+                    options=list(VALID_ROLES),
+                )
+                channel_labels = {
+                    "email": "E-posta",
+                    "file": "Dosya eki",
+                    "paste": "Yapıştırılan metin",
+                    "code": "Kod",
+                }
+                selected_channels = st.multiselect(
+                    t("Kanallar (boş = tümü)"),
+                    options=list(channel_labels),
+                    format_func=lambda value: t(channel_labels[value]),
+                )
+                rule_action = st.selectbox(
+                    t("Uygulanacak karar"),
+                    options=["quarantine", "block", "escalate"],
+                    format_func=decision_name,
+                )
+                add_rule = st.form_submit_button(t("Kuralı taslağa ekle"))
+            if add_rule:
+                try:
+                    new_rule = normalize_rule({
+                        "id": new_rule_id(),
+                        "name": rule_name,
+                        "data_types": selected_types,
+                        "recipient_scope": rule_scope,
+                        "sender_roles": selected_roles,
+                        "channels": selected_channels,
+                        "action": rule_action,
+                    })
+                    st.session_state["custom_policy_draft_rules"] = [*draft_rules, new_rule]
+                    st.rerun()
+                except ValueError as exc:
+                    st.error(t("Kural eklenemedi: {exc}", exc=exc))
+
+            if draft_rules:
+                scope_names = {
+                    "any": "Tüm alıcılar",
+                    "external": "Kurum dışı",
+                    "internal": "Kurum içi",
+                }
+                st.dataframe([
+                    {
+                        t("Kural adı"): rule["name"],
+                        t("Veri türleri"): ", ".join(t(type_labels[item]) for item in rule["data_types"]),
+                        t("Alıcı"): t(scope_names[rule["recipient_scope"]]),
+                        t("Roller"): ", ".join(rule["sender_roles"]) or t("Tüm roller"),
+                        t("Kanallar"): ", ".join(t(channel_labels[item]) for item in rule["channels"])
+                        or t("Tüm kanallar"),
+                        t("Karar"): decision_name(rule["action"]),
+                    }
+                    for rule in draft_rules
+                ], use_container_width=True, hide_index=True)
+                remove_id = st.selectbox(
+                    t("Taslağa göre kuralı kaldır"),
+                    options=[rule["id"] for rule in draft_rules],
+                    format_func=lambda value: next(rule["name"] for rule in draft_rules if rule["id"] == value),
+                    key="custom_policy_remove_id",
+                )
+                if st.button(t("Seçili kuralı kaldır"), key="remove_custom_policy_rule"):
+                    st.session_state["custom_policy_draft_rules"] = [
+                        rule for rule in draft_rules if rule["id"] != remove_id
+                    ]
+                    st.rerun()
+            else:
+                st.info(t("Taslakta henüz özel kural yok."))
+
+            draft_changed = rules_digest(draft_rules) != rules_digest(active_rules)
+            conflicts = find_rule_conflicts(draft_rules)
+            if conflicts:
+                st.error(t("Çakışan kurallar çözülmeden sürüm yayımlanamaz."))
+                st.dataframe([
+                    {
+                        t("Kurallar"): " · ".join(item["rule_names"]),
+                        t("Çakışan kararlar"): " / ".join(
+                            decision_name(value) for value in item["decisions"]
+                        ),
+                    }
+                    for item in conflicts
+                ], use_container_width=True, hide_index=True)
+
+            simulation_result = None
+            if not draft_changed:
+                st.info(t("Taslak etkin sürümle aynı; yayımlanacak değişiklik yok."))
+            elif not conflicts:
+                rules_json = json.dumps(draft_rules, ensure_ascii=False, sort_keys=True)
+                active_rules_json = json.dumps(active_rules, ensure_ascii=False, sort_keys=True)
+                with st.spinner(t("Taslak kurallar sentetik testlerde çalıştırılıyor…")):
+                    try:
+                        simulation_result = cached_rule_set_simulation(
+                            rules_json,
+                            active_rules_json,
+                            active_version_id,
+                        )
+                    except (OSError, ValueError) as exc:
+                        st.error(t("Taslak simülasyonu tamamlanamadı: {exc}", exc=exc))
+                if simulation_result:
+                    metric_cols = st.columns(4)
+                    metric_cols[0].metric(t("Test iletisi"), simulation_result["evaluated"])
+                    metric_cols[1].metric(
+                        t("Kararı değişen örnek"), simulation_result["decision_changes"],
+                    )
+                    metric_cols[2].metric(
+                        t("Aday karar doğruluğu"),
+                        f'{simulation_result["candidate_accuracy"]:.1%}',
+                        delta=f'{simulation_result["candidate_accuracy"] - simulation_result["baseline_accuracy"]:+.1%}',
+                    )
+                    metric_cols[3].metric(
+                        t("Yanlış durdurma (baz → aday)"),
+                        f'{simulation_result["baseline_false_stops"]} → '
+                        f'{simulation_result["candidate_false_stops"]}',
+                        delta=(
+                            f'{simulation_result["candidate_false_stops"] - simulation_result["baseline_false_stops"]:+d}'
+                        ),
+                        delta_color="inverse",
+                    )
+                    has_regressions = (
+                        simulation_result["regressed"] > 0
+                        or simulation_result["candidate_false_stops"] > simulation_result["baseline_false_stops"]
+                        or simulation_result["candidate_accuracy"] < simulation_result["baseline_accuracy"]
+                    )
+                    if has_regressions:
+                        st.warning(t(
+                            "Simülasyon gerileme buldu: {count} karar geriledi.",
+                            count=simulation_result["regressed"],
+                        ))
+                        acknowledge = st.checkbox(
+                            t("Gerileme uyarısına rağmen bu sürümü yayımlamayı onaylıyorum."),
+                            key="ack_custom_policy_regression",
+                        )
+                    else:
+                        st.success(t("Simülasyonda çakışma veya ölçüt gerilemesi bulunmadı."))
+                        acknowledge = False
+                    version_note = st.text_input(
+                        t("Sürüm notu (isteğe bağlı)"),
+                        max_chars=500,
+                        key="custom_policy_version_note",
+                    )
+                    publish_disabled = has_regressions and not acknowledge
+                    if st.button(
+                        t("Simülasyonu onayla ve yeni sürümü etkinleştir"),
+                        key="publish_custom_policy",
+                        disabled=publish_disabled,
+                    ):
+                        actor = (st.session_state.get("dlpilot_analyst") or {}).get(
+                            "name", "yerel-kullanici",
+                        )
+                        try:
+                            version = save_policy_version(
+                                draft_rules,
+                                simulation_result,
+                                note=version_note,
+                                actor=actor,
+                                acknowledge_regressions=acknowledge,
+                            )
+                        except (OSError, ValueError) as exc:
+                            st.error(t("Politika sürümü yayımlanamadı: {exc}", exc=exc))
+                        else:
+                            st.session_state["custom_policy_draft_rules"] = draft_rules
+                            st.session_state["policy_version_notice"] = (
+                                "Politika sürümü etkinleştirildi: {version}",
+                                version["version_id"],
+                            )
+                            st.rerun()
+
+        if versions:
+            st.markdown("**" + t("Politika sürüm geçmişi") + "**")
+            st.dataframe([
+                {
+                    t("Sürüm"): version["version_id"],
+                    t("Tür"): t("Geri alma") if version["action"] == "rollback" else t("Yayımlama"),
+                    t("Etkin"): t("Etkin") if version["version_id"] == active_version_id else "",
+                    t("Oluşturan"): version["actor"],
+                    t("Tarih"): version["created_at"][:19].replace("T", " "),
+                    t("Kural sayısı"): len(version["rules"]),
+                    t("Not"): version["note"],
+                    t("Parmak izi"): version["rules_sha256"][:12],
+                }
+                for version in reversed(versions)
+            ], use_container_width=True, hide_index=True)
+            rollback_options = [
+                version for version in reversed(versions)
+                if version["version_id"] != active_version_id
+            ]
+            if rollback_options:
+                st.markdown("**" + t("Önceki sürüme dön") + "**")
+                rollback_id = st.selectbox(
+                    t("Geri alınacak sürüm"),
+                    options=[version["version_id"] for version in rollback_options],
+                    key="rollback_policy_version_id",
+                )
+                target_version = next(
+                    version for version in rollback_options
+                    if version["version_id"] == rollback_id
+                )
+                rollback_rules_json = json.dumps(
+                    target_version["rules"], ensure_ascii=False, sort_keys=True,
+                )
+                active_rules_json = json.dumps(active_rules, ensure_ascii=False, sort_keys=True)
+                with st.spinner(t("Geri alma sürümü sentetik testlerde doğrulanıyor…")):
+                    try:
+                        rollback_simulation = cached_rule_set_simulation(
+                            rollback_rules_json,
+                            active_rules_json,
+                            active_version_id,
+                        )
+                    except (OSError, ValueError) as exc:
+                        st.error(t("Geri alma simülasyonu tamamlanamadı: {exc}", exc=exc))
+                        rollback_simulation = None
+                if rollback_simulation:
+                    rollback_regressed = (
+                        rollback_simulation["regressed"] > 0
+                        or rollback_simulation["candidate_false_stops"]
+                        > rollback_simulation["baseline_false_stops"]
+                        or rollback_simulation["candidate_accuracy"]
+                        < rollback_simulation["baseline_accuracy"]
+                    )
+                    if rollback_regressed:
+                        st.warning(t("Geri alınacak sürüm sentetik testte gerileme içeriyor."))
+                        rollback_ack = st.checkbox(
+                            t("Bu gerilemeye rağmen geri almayı onaylıyorum."),
+                            key=f"ack_rollback_{rollback_id}",
+                        )
+                    else:
+                        st.success(t("Geri alma sürümü sentetik testten geçti."))
+                        rollback_ack = False
+                    if st.button(
+                        t("Bu sürüme dön ve yeni sürüm olarak etkinleştir"),
+                        key=f"rollback_policy_{rollback_id}",
+                        disabled=rollback_regressed and not rollback_ack,
+                    ):
+                        actor = (st.session_state.get("dlpilot_analyst") or {}).get(
+                            "name", "yerel-kullanici",
+                        )
+                        try:
+                            version = rollback_policy_version(
+                                rollback_id,
+                                rollback_simulation,
+                                actor=actor,
+                                acknowledge_regressions=rollback_ack,
+                            )
+                        except (OSError, ValueError) as exc:
+                            st.error(t("Politika geri alınamadı: {exc}", exc=exc))
+                        else:
+                            st.session_state["custom_policy_draft_rules"] = target_version["rules"]
+                            st.session_state["policy_version_notice"] = (
+                                "Önceki politika geri alındı; etkin sürüm: {version}",
+                                version["version_id"],
+                            )
+                            st.rerun()
+        else:
+            st.info(t("Henüz politika sürümü yok; yayımlanan ilk sürüm v1 olacak."))
+
+    st.markdown("### " + t("Yanlış alarm geri bildirimleri"))
+    feedback = feedback_stats(audit_logger.iter_records())
+    feedback_cols = st.columns(3)
+    feedback_cols[0].metric(t("Yanlış alarm bildirimi"), feedback["false_positive_reports"])
+    feedback_cols[1].metric(t("Yanlış alarm oranı"), f'{feedback["false_positive_rate"]:.1%}')
+    feedback_cols[2].metric(t("Denetlenen ileti"), feedback["events"])
+    if feedback["noisy_rules"]:
+        st.dataframe([
+            {
+                t("Kural / bulgu"): row["rule"],
+                t("Bildirim"): row["reports"],
+                t("Analistçe doğrulandı"): row["confirmed"],
+            }
+            for row in feedback["noisy_rules"]
+        ], use_container_width=True, hide_index=True)
+        st.caption(t(
+            "Raporlar kural başına sayılır; analist onayı olmadan politika otomatik değiştirilmez."
+        ))
+    else:
+        st.info(t("Henüz kural bazında yanlış alarm geri bildirimi yok."))
 
 st.html(
     '<footer class="dp-foot">'

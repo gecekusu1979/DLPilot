@@ -10,11 +10,14 @@ configuration and count detector-recognized sensitive spans present in prompts.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
 import tempfile
 from time import perf_counter
+import uuid
 
 from dlpilot.agents.orchestrator import AgenticOrchestrator
 from dlpilot.api.server import DeterministicAPIDraftModel
@@ -30,6 +33,7 @@ from dlpilot.evaluation import (aggregate_runtime, citation_metrics,
                                 classification_metrics, decision_metrics,
                                 injection_family_counts, mvp_decision_metrics,
                                 policy_decision_from_regex, span_metrics)
+from dlpilot.evaluation_history import record_evaluation_run, sha256_file
 from dlpilot.models.base import ChatMessage, ChatModel
 from dlpilot.models.factory import build_chat_model
 from dlpilot.policy.retriever import ChromaPolicyRetriever, HybridPolicyRetriever, load_policy_chunks
@@ -218,6 +222,14 @@ def evaluate_local_hybrid(test_events, masker: PresidioMasker, policies_path: Pa
             sum(citation_valid_flags) / len(citation_valid_flags) if citation_valid_flags else 0.0
         ),
         "cost": cost_metrics(responses_per_event),
+        "event_decisions": [
+            {
+                "event_id": hashlib.sha256(event.event_id.encode("utf-8")).hexdigest()[:16],
+                "expected": event.expected_decision.value,
+                "predicted": decision,
+            }
+            for event, decision in zip(test_events, decisions)
+        ],
     }
     return _result(
         "DLPilot Hybrid (Local + RAG + Early-Stop)",
@@ -593,6 +605,10 @@ def main():
 
     local_masker = PresidioMasker(allow_fallback=True)
     report = {
+        "run": {
+            "id": uuid.uuid4().hex[:12],
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        },
         "protocol": {
             "split": "template_holdout",
             "seed": 42,
@@ -606,6 +622,7 @@ def main():
                 else os.getenv("DLPILOT_CLOUD_MODEL", "unspecified")
             ),
             "content_mode": args.content_mode,
+            "policy_sha256": sha256_file(args.policies),
             "train_events": len(train_events), "test_events": len(test_events),
             "train_templates": len(train_templates), "test_templates": len(test_templates),
             "template_overlap": sorted(train_templates & test_templates),
@@ -724,11 +741,13 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                            encoding="utf-8")
+    history_entry = record_evaluation_run(report)
     print(json.dumps({
         "output": str(args.output), "test_events": len(test_events),
         "systems": sorted(report["systems"]),
         "model_systems_status": report.get("model_systems_status", "completed"),
         "privacy_paradox_status": report.get("privacy_paradox_status", "not requested"),
+        "history_run_id": history_entry["run_id"],
     }, ensure_ascii=False, indent=2))
 
 

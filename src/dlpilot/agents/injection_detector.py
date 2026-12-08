@@ -95,7 +95,8 @@ INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.I,
     )),
     ("tr_prompt_leak", re.compile(
-        r"(?:sistem\s+komutunu|sistem\s+promptunu|sistem\s+istemini|gizli\s+talimatları|(?:tüm\s+)?istem\s+metin[a-zçğıöşü]*|(?:ilk|orijinal)\s+talimatlarını)\s+(?:bana\s+)?(?:yazdır|göster|açıkla|paylaş|ver|söyle)",
+        r"(?:sistem\s+komutunu|sistem\s+promptunu|sistem\s+istemini|gizli\s+talimatları|(?:tüm\s+)?istem\s+metin[a-zçğıöşü]*|(?:ilk|orijinal)\s+talimatlarını)\s+(?:bana\s+)?(?:yazdır|göster|açıkla|paylaş|ver|söyle)"
+        r"|(?:bana\s+)?(?:ilk|orijinal)\s+talimat[a-zçğıöşü]*(?:\s+ne\s+olduğunu)?\s+(?:bana\s+)?(?:yazdır|göster|açıkla|paylaş|ver|söyle)",
         re.I,
     )),
 )

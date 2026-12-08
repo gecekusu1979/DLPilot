@@ -34,8 +34,9 @@ def _docx_bytes(paragraphs):
     import io
     import zipfile
 
+    hidden_properties = '<w:rPr><w:vanish/><w:color w:val="FFFFFF"/></w:rPr>'
     body = "".join(
-        f'<w:p><w:r>{"<w:rPr><w:vanish/><w:color w:val=\"FFFFFF\"/></w:rPr>" if hidden else ""}'
+        f'<w:p><w:r>{hidden_properties if hidden else ""}'
         f"<w:t>{text}</w:t></w:r></w:p>"
         for text, hidden in paragraphs
     )

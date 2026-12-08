@@ -2,15 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-
-VALID_ROLES = ("general", "hr", "finance", "legal", "it", "security")
-DECISION_SEVERITY: dict[str, int] = {
-    "allow": 0,
-    "mask": 1,
-    "escalate": 2,
-    "quarantine": 3,
-    "block": 4,
-}
+from ..decision import DECISION_SEVERITY, VALID_ROLES
 
 
 @dataclass(frozen=True)

@@ -99,7 +99,8 @@ EN: dict[str, str] = {
         "Detection, masking and policy search always run on this computer. With the cloud engine only masked text reaches the model.",
     # tabs
     "1. E-posta / Dosya Denetimi": "1. Email / file inspection", "2. Toplu Çoklu Dosya Tarama": "2. Batch file scan",
-    "3. Analist İnceleme Kuyruğu": "3. Analyst review queue", "4. Değerlendirme ve Metrikler": "4. Evaluation and metrics",
+    "3. Analist İnceleme Kuyruğu": "3. Analyst review queue", "4. Denetim Günlüğü": "4. Audit log",
+    "5. Değerlendirme ve Metrikler": "5. Evaluation and metrics",
     # inspect tab
     "İsteğe bağlı: E-posta veya belge yükle (.eml, .docx, .xlsx, .pdf, .txt, .json, .csv, .py, .md)":
         "Optional: upload an email or document (.eml, .docx, .xlsx, .pdf, .txt, .json, .csv, .py, .md)",
@@ -184,6 +185,24 @@ EN: dict[str, str] = {
     "72 saatlik bildirim süresi aşılmış olay var.": "An incident is past the 72-hour notification deadline.",
     "Son incelenen kayıtlar": "Recently reviewed records", "durum": "state", "karar": "decision",
     "inceleme_zamani": "reviewed_at", "not": "note",
+    "Denetim Günlüğü": "Audit log",
+    "SHA-256 zinciri geçerli · Kayıt sayısı: {n}": "SHA-256 chain valid · Records: {n}",
+    "Denetim zinciri doğrulanamadı · Bozuk satır: {index}":
+        "Audit chain could not be verified · Broken row: {index}",
+    "Karara göre filtrele": "Filter by decision",
+    "İnceleme durumuna göre filtrele": "Filter by review state",
+    "Risk türüne göre filtrele": "Filter by risk type",
+    "Olay kimliğinde ara": "Search event ID",
+    "Analist bekliyor": "Awaiting analyst", "Onaylandı": "Approved", "Reddedildi": "Rejected",
+    "{shown} / {total} kayıt gösteriliyor.": "Showing {shown} of {total} records.",
+    "Zaman": "Timestamp", "Olay kimliği": "Event ID", "İnceleme durumu": "Review state",
+    "Risk puanı": "Risk score", "Risk seviyesi": "Risk tier", "Risk türleri": "Risk types",
+    "Hassas veri türleri": "Sensitive data types", "Politika maddeleri": "Policy articles",
+    "Model çağrısı": "Model calls", "Filtrelerle eşleşen denetim kaydı yok.":
+        "No audit records match these filters.",
+    "Filtrelenmiş kayıtları CSV indir": "Download filtered records as CSV",
+    "Dışa aktarma yalnızca teknik meta verileri içerir; ileti gövdesi, gerekçe ve analist notları eklenmez.":
+        "The export contains technical metadata only; message bodies, rationales and analyst notes are excluded.",
     # evaluation tab
     "Tekrarlanabilir Değerlendirme Özeti": "Reproducible evaluation summary", "Test İletisi / Aile": "Test messages / families",
     "Şablon Kesişimi": "Template overlap", "Aralık F1 (Span)": "Span F1", "Kalan Hassas Veri": "Residual sensitive data",
@@ -196,6 +215,151 @@ EN: dict[str, str] = {
     "DLPilot Hibrit MVP Doğruluk": "DLPilot hybrid MVP accuracy", "Çoklu Tohum Sonuçları ({seeds})": "Multi-seed results ({seeds})",
     "Değerlendirme sonuç dosyası bulunamadı. `python scripts/evaluate_week5.py --skip-models --hard-cases --seeds 42,101,2026` çalıştırın.":
         "Evaluation results not found. Run `python scripts/evaluate_week5.py --skip-models --hard-cases --seeds 42,101,2026`.",
+    "Mevcut sonucu geçmişe kaydet": "Save current result to history",
+    "Değerlendirme geçmişe kaydedildi · {id}": "Evaluation saved to history · {id}",
+    "Değerlendirme geçmişi ve politika karşılaştırması": "Evaluation history and policy comparison",
+    "Değerlendirme geçmişi okunamadı: {exc}": "Could not read evaluation history: {exc}",
+    "Çalıştırma": "Run", "Sağlayıcı": "Provider", "Model": "Model", "Politika özeti": "Policy fingerprint",
+    "Span F1": "Span F1", "Hibrit Macro-F1": "Hybrid macro-F1", "Hibrit FPR": "Hybrid FPR",
+    "Ort. gecikme (ms)": "Mean latency (ms)",
+    "Henüz değerlendirme geçmişi yok. Yeni bir koşu `data` çalışma klasörüne otomatik eklenir.":
+        "No evaluation history yet. New runs are added automatically to the runtime data directory.",
+    "Baz alınacak çalıştırma": "Baseline run", "Aday çalıştırma": "Candidate run",
+    "Karşılaştırma için iki farklı çalıştırma seçin.": "Choose two different runs to compare.",
+    "Politika karşılaştırması yapılamadı: {exc}": "Could not compare policies: {exc}",
+    "Kararı değişen örnek": "Examples with changed decisions",
+    "Düzeltilen hata": "Errors fixed", "Yeni hata": "New regressions",
+    "Beklenen": "Expected", "Önce": "Before", "Sonra": "After",
+    "Düzeldi": "Fixed", "Geriledi": "Regressed", "Değişti": "Changed",
+    "Test kümesindeki kararlar değişmedi.": "No decisions changed in the test set.",
+    "Bu geçmiş kayıtlarında örnek bazlı karar yok; yalnızca toplu metrik farkı gösteriliyor.":
+        "These history entries have no per-example decisions; only aggregate metric deltas are shown.",
+    "Ölçüt": "Metric", "Fark (aday - baz)": "Delta (candidate - baseline)",
+    "Politika Değişikliği Simülatörü": "Policy change simulator",
+    "Aday kuralın etkisini sentetik test iletilerinde görün; ayar değişince regresyon kontrolü otomatik çalışır.":
+        "See the candidate rule's effect on synthetic test messages; regression checks run automatically when settings change.",
+    "Gölge çalıştırma: test iletileri yerelde işlenir ve kaydedilmez. Aday kural mevcut karardan sonra yalnızca TCKN, IBAN veya kart eşleşmelerini değiştirir; aktif politikayı veya gizli anahtar/enjeksiyon engellerini değiştirmez.":
+        "Shadow run: test messages are processed locally and not saved. The candidate rule changes matching TCKN, IBAN or card decisions only after the current decision; it does not change active policy or secret/injection blocks.",
+    "Tespit türleri": "Detected data types",
+    "TC kimlik numarası": "Turkish ID number",
+    "Tüm alıcılar": "All recipients",
+    "Yalnız kurum dışı alıcılar": "External recipients only",
+    "Yalnız kurum içi alıcılar": "Internal recipients only",
+    "Alıcı kapsamı": "Recipient scope",
+    "Aday karar": "Candidate decision",
+    "Aday kural taslağını indir": "Download candidate rule draft",
+    "Simülasyon için en az bir tespit türü seçin.": "Select at least one data type to simulate.",
+    "Aday kuralı simüle et": "Simulate candidate rule",
+    "Sentetik test iletileri yerelde karşılaştırılıyor…": "Comparing synthetic test messages locally…",
+    "Test iletisi": "Test messages",
+    "Aday karar doğruluğu": "Candidate decision accuracy",
+    "Yanlış durdurma (baz → aday)": "False stops (baseline → candidate)",
+    "Karar nasıl oluştu?": "How was this decision reached?",
+    "Saptanan bulgular": "Detected findings",
+    "Hassas bulgu saptanmadı.": "No sensitive findings detected.",
+    "Risk sinyalleri: {items}": "Risk signals: {items}",
+    "Karar adımları": "Decision steps",
+    "Model önerisi": "Model recommendation",
+    "Güvenli varsayılan": "Safe fallback",
+    "Deterministik politika tabanı": "Deterministic policy floor",
+    "Gerekçe ve atıf denetimi": "Rationale and citation check",
+    "Risk sıkılaştırması": "Risk tightening",
+    "Yerel erken durdurma": "Local early stop",
+    "Kanarya eşleşmesi": "Canary match",
+    "Ek karar adımı": "Additional decision step",
+    "Dayanak maddeler: {items}": "Supporting articles: {items}",
+    "Karar adımı ayrıntısı bulunmuyor.": "No decision-step details are available.",
+    "Düzelen: {fixed} · Gerileyen: {regressed} · Aday kural özeti: {digest}":
+        "Fixed: {fixed} · Regressed: {regressed} · Candidate rule digest: {digest}",
+    "Regresyon uyarısı: {regressed} karar geriledi; yanlış durdurma {before} → {after}.":
+        "Regression warning: {regressed} decisions regressed; false stops {before} → {after}.",
+    "Otomatik regresyon kontrolü tamamlandı; {fixed} hata düzeldi ve ölçütlerde gerileme yok.":
+        "Automatic regression check completed; {fixed} errors fixed with no metric regressions.",
+    "Etkili kural kimlikleri: {ids}": "Applied rule IDs: {ids}",
+    "Yayımlanmış özel kural": "Published custom rule",
+    "Kural Oluşturucu ve Sürümler": "Rule builder and versions",
+    "Politika sürüm geçmişi okunamadı: {exc}": "Could not read policy version history: {exc}",
+    "Etkin politika sürümü: {version} · {count} ek kural":
+        "Active policy version: {version} · {count} additional rules",
+    "Etkin özel politika sürümü: {version} · {digest}":
+        "Active custom policy version: {version} · {digest}",
+    "Kural oluşturucu": "Rule builder",
+    "Seçili değerler kendi grubunda OR, veri türü/alıcı/rol/kanal grupları arasında AND ile eşleşir. "
+    "Özel kurallar yalnızca kararı sıkılaştırabilir.":
+        "Selected values use OR within each group; data type, recipient, role and channel groups are combined with AND. "
+        "Custom rules can only make decisions stricter.",
+    "Kural adı": "Rule name",
+    "Gönderen rolleri (boş = tümü)": "Sender roles (empty = all)",
+    "Kanallar (boş = tümü)": "Channels (empty = all)",
+    "Uygulanacak karar": "Decision to apply",
+    "Kuralı taslağa ekle": "Add rule to draft",
+    "Alıcı": "Recipient",
+    "Roller": "Roles",
+    "Tüm roller": "All roles",
+    "Kanallar": "Channels",
+    "Tüm kanallar": "All channels",
+    "Taslağa göre kuralı kaldır": "Remove a rule from the draft",
+    "Seçili kuralı kaldır": "Remove selected rule",
+    "Taslakta henüz özel kural yok.": "There are no custom rules in the draft yet.",
+    "Kural taslağı geçersiz: {exc}": "Invalid rule draft: {exc}",
+    "Kural eklenemedi: {exc}": "Could not add rule: {exc}",
+    "Çakışan kurallar çözülmeden sürüm yayımlanamaz.":
+        "Resolve conflicting rules before publishing a version.",
+    "Kurallar": "Rules",
+    "Çakışan kararlar": "Conflicting decisions",
+    "Taslak etkin sürümle aynı; yayımlanacak değişiklik yok.":
+        "The draft matches the active version; there are no changes to publish.",
+    "Taslak kurallar sentetik testlerde çalıştırılıyor…": "Running draft rules against synthetic tests…",
+    "Taslak simülasyonu tamamlanamadı: {exc}": "Draft simulation failed: {exc}",
+    "Simülasyon gerileme buldu: {count} karar geriledi.":
+        "Simulation found regressions: {count} decisions regressed.",
+    "Gerileme uyarısına rağmen bu sürümü yayımlamayı onaylıyorum.":
+        "I approve publishing this version despite the regression warning.",
+    "Simülasyonda çakışma veya ölçüt gerilemesi bulunmadı.":
+        "Simulation found no conflicts or metric regressions.",
+    "Sürüm notu (isteğe bağlı)": "Version note (optional)",
+    "Simülasyonu onayla ve yeni sürümü etkinleştir": "Approve simulation and activate new version",
+    "Politika sürümü yayımlanamadı: {exc}": "Could not publish policy version: {exc}",
+    "Politika sürümü etkinleştirildi: {version}": "Policy version activated: {version}",
+    "Politika sürüm geçmişi": "Policy version history",
+    "Sürüm": "Version",
+    "Tür": "Type",
+    "Geri alma": "Rollback",
+    "Yayımlama": "Publish",
+    "Etkin": "Active",
+    "Oluşturan": "Created by",
+    "Tarih": "Date",
+    "Kural sayısı": "Rule count",
+    "Not": "Note",
+    "Parmak izi": "Fingerprint",
+    "Önceki sürüme dön": "Roll back to an earlier version",
+    "Geri alınacak sürüm": "Version to restore",
+    "Geri alma sürümü sentetik testlerde doğrulanıyor…":
+        "Validating rollback version against synthetic tests…",
+    "Geri alma simülasyonu tamamlanamadı: {exc}": "Rollback simulation failed: {exc}",
+    "Geri alınacak sürüm sentetik testte gerileme içeriyor.":
+        "The selected rollback version regresses on synthetic tests.",
+    "Bu gerilemeye rağmen geri almayı onaylıyorum.":
+        "I approve the rollback despite this regression.",
+    "Geri alma sürümü sentetik testten geçti.": "The rollback version passed synthetic tests.",
+    "Bu sürüme dön ve yeni sürüm olarak etkinleştir":
+        "Restore this version and activate it as a new version",
+    "Politika geri alınamadı: {exc}": "Could not roll back policy: {exc}",
+    "Önceki politika geri alındı; etkin sürüm: {version}":
+        "Previous policy restored; active version: {version}",
+    "Henüz politika sürümü yok; yayımlanan ilk sürüm v1 olacak.":
+        "There are no policy versions yet; the first published version will be v1.",
+    "Yanlış alarm geri bildirimleri": "False-positive feedback",
+    "Yanlış alarm bildirimi": "False-positive reports",
+    "Yanlış alarm oranı": "False-positive rate",
+    "Denetlenen ileti": "Inspected messages",
+    "Kural / bulgu": "Rule / finding",
+    "Bildirim": "Reports",
+    "Analistçe doğrulandı": "Confirmed by analysts",
+    "Raporlar kural başına sayılır; analist onayı olmadan politika otomatik değiştirilmez.":
+        "Reports are counted per rule; policy is never changed automatically without analyst approval.",
+    "Henüz kural bazında yanlış alarm geri bildirimi yok.":
+        "There is no rule-level false-positive feedback yet.",
     "Kayıtlar yalnızca maskelenmiş metinle yerel <code>data/audit_log.jsonl</code> dosyasına yazılır. Bu prototip hukuki danışmanlık yerine geçmez.":
         "Records are written only with masked text to the local <code>data/audit_log.jsonl</code> file. This prototype is not legal advice.",
     "CPU modeli ilk kez eğitiliyor (yaklaşık 15 sn, bir kez)...": "Training the CPU model for the first time (about 15 s, once)...",
