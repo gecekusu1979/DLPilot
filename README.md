@@ -20,6 +20,9 @@ DLPilot, Türkçe kurumsal e-postalarda hassas veri sızıntısı riskini azaltm
 
 ## Sistem akışı
 
+Güncel bileşen diyagramı, istek yaşam döngüsü ve kaynak haritası için
+[mimari belgesine](ARCHITECTURE.md) bakın.
+
 1. Türkçe e-posta metnini alır.
 2. TCKN, TR IBAN, kart numarası, e-posta/telefon ve gizli anahtar örüntülerini yerelde arar; desteklenen değerleri doğrular ve bulguları maskeleyebilir.
 3. Prompt enjeksiyonu ve bağlam risklerini değerlendirir.
