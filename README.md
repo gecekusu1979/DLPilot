@@ -23,6 +23,34 @@ DLPilot, Türkçe kurumsal e-postalarda hassas veri sızıntısı riskini azaltm
 Güncel bileşen diyagramı, istek yaşam döngüsü ve kaynak haritası için
 [mimari belgesine](ARCHITECTURE.md) bakın.
 
+```mermaid
+flowchart TD
+  UI["Streamlit UI"] --> Event["ContentEvent"]
+  CLI["CLI"] --> Event
+  API["REST API"] --> Event
+  Mail["Outlook / Gmail"] --> API
+  Adapters["SMTP / LiteLLM / MCP"] --> Inspector["Integration Inspector"]
+  Inspector --> API
+
+  Event --> Core["AgenticOrchestrator"]
+  Core --> Privacy["Yerel tespit ve maskeleme"]
+  Privacy --> Risk["Bağlam riski"]
+  Privacy --> Evidence["Yerel politika araması"]
+  Risk --> Gate{"Canary, secret veya enjeksiyon?"}
+  Evidence --> Gate
+  Gate -->|"Evet: model çağrısını atla"| Review["Engelle + analist incelemesi"]
+  Gate -->|"Hayır"| Decision["PolicyDecisionAgent"]
+  Evidence --> Decision
+  Risk --> Decision
+  Decision --> Provider["Ollama / CPU / bulut modeli"]
+  Provider --> Critic["İsteğe bağlı CriticAgent"]
+  Critic --> Floors["Grounding ve deterministik politika tabanları"]
+  Provider -. "critic kapalı" .-> Floors
+  Floors --> Result["Son karar"]
+  Result --> Audit["Maskeli JSONL denetim kaydı"]
+  Result --> Review["UI / API yanıtı ve analist incelemesi"]
+```
+
 1. Türkçe e-posta metnini alır.
 2. TCKN, TR IBAN, kart numarası, e-posta/telefon ve gizli anahtar örüntülerini yerelde arar; desteklenen değerleri doğrular ve bulguları maskeleyebilir.
 3. Prompt enjeksiyonu ve bağlam risklerini değerlendirir.
