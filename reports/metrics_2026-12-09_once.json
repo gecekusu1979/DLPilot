@@ -1,0 +1,1026 @@
+{
+  "date": "2026-12-09",
+  "A_btx24": {
+    "documents": 8393,
+    "micro": {
+      "precision": 0.9777,
+      "recall": 0.4656,
+      "f1": 0.6308,
+      "f2": 0.5201,
+      "tp": 3032,
+      "fp": 69,
+      "fn": 3480
+    },
+    "per_entity": {
+      "ADDRESS": {
+        "precision": 1.0,
+        "recall": 0.8162,
+        "f1": 0.8988,
+        "f2": 0.8473,
+        "tp": 666,
+        "fp": 0,
+        "fn": 150
+      },
+      "EMAIL": {
+        "precision": 1.0,
+        "recall": 0.9988,
+        "f1": 0.9994,
+        "f2": 0.999,
+        "tp": 812,
+        "fp": 0,
+        "fn": 1
+      },
+      "IBAN": {
+        "precision": 1.0,
+        "recall": 0.0038,
+        "f1": 0.0075,
+        "f2": 0.0047,
+        "tp": 3,
+        "fp": 0,
+        "fn": 796
+      },
+      "PERSON": {
+        "precision": 0.9032,
+        "recall": 0.7415,
+        "f1": 0.8144,
+        "f2": 0.769,
+        "tp": 588,
+        "fp": 63,
+        "fn": 205
+      },
+      "PHONE": {
+        "precision": 0.9929,
+        "recall": 0.9769,
+        "f1": 0.9848,
+        "f2": 0.98,
+        "tp": 844,
+        "fp": 6,
+        "fn": 20
+      },
+      "SECRET": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "f2": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 772
+      },
+      "TCKN": {
+        "precision": 1.0,
+        "recall": 0.0444,
+        "f1": 0.0851,
+        "f2": 0.0549,
+        "tp": 38,
+        "fp": 0,
+        "fn": 817
+      },
+      "VKN": {
+        "precision": 1.0,
+        "recall": 0.1013,
+        "f1": 0.1839,
+        "f2": 0.1234,
+        "tp": 81,
+        "fp": 0,
+        "fn": 719
+      }
+    },
+    "unsupported_gold_labels": {
+      "account_number": 951,
+      "private_date": 930
+    },
+    "gold_shapes": {
+      "IBAN:checksum_invalid": {
+        "total": 665,
+        "found": 0,
+        "recall": 0.0
+      },
+      "IBAN:checksum_valid": {
+        "total": 3,
+        "found": 3,
+        "recall": 1.0
+      },
+      "IBAN:masked": {
+        "total": 131,
+        "found": 0,
+        "recall": 0.0
+      },
+      "SECRET:demo_or_code": {
+        "total": 772,
+        "found": 0,
+        "recall": 0.0
+      },
+      "TCKN:checksum_invalid": {
+        "total": 684,
+        "found": 0,
+        "recall": 0.0
+      },
+      "TCKN:checksum_valid": {
+        "total": 38,
+        "found": 38,
+        "recall": 1.0
+      },
+      "TCKN:masked": {
+        "total": 133,
+        "found": 0,
+        "recall": 0.0
+      },
+      "VKN:checksum_invalid": {
+        "total": 567,
+        "found": 0,
+        "recall": 0.0
+      },
+      "VKN:checksum_valid": {
+        "total": 94,
+        "found": 81,
+        "recall": 0.8617
+      },
+      "VKN:masked": {
+        "total": 139,
+        "found": 0,
+        "recall": 0.0
+      }
+    },
+    "rows": "test[2000:10393]",
+    "seconds": 32.6
+  },
+  "A_btx24_berturk": {
+    "documents": 1000,
+    "micro": {
+      "precision": 0.9751,
+      "recall": 0.4943,
+      "f1": 0.656,
+      "f2": 0.5484,
+      "tp": 391,
+      "fp": 10,
+      "fn": 400
+    },
+    "per_entity": {
+      "ADDRESS": {
+        "precision": 1.0,
+        "recall": 0.8247,
+        "f1": 0.904,
+        "f2": 0.8547,
+        "tp": 80,
+        "fp": 0,
+        "fn": 17
+      },
+      "EMAIL": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 103,
+        "fp": 0,
+        "fn": 0
+      },
+      "IBAN": {
+        "precision": 1.0,
+        "recall": 0.0116,
+        "f1": 0.023,
+        "f2": 0.0145,
+        "tp": 1,
+        "fp": 0,
+        "fn": 85
+      },
+      "PERSON": {
+        "precision": 0.8851,
+        "recall": 0.8462,
+        "f1": 0.8652,
+        "f2": 0.8537,
+        "tp": 77,
+        "fp": 10,
+        "fn": 14
+      },
+      "PHONE": {
+        "precision": 1.0,
+        "recall": 0.9587,
+        "f1": 0.9789,
+        "f2": 0.9667,
+        "tp": 116,
+        "fp": 0,
+        "fn": 5
+      },
+      "SECRET": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "f2": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 77
+      },
+      "TCKN": {
+        "precision": 1.0,
+        "recall": 0.0467,
+        "f1": 0.0893,
+        "f2": 0.0577,
+        "tp": 5,
+        "fp": 0,
+        "fn": 102
+      },
+      "VKN": {
+        "precision": 1.0,
+        "recall": 0.0826,
+        "f1": 0.1525,
+        "f2": 0.1011,
+        "tp": 9,
+        "fp": 0,
+        "fn": 100
+      }
+    },
+    "unsupported_gold_labels": {
+      "account_number": 105,
+      "private_date": 104
+    },
+    "gold_shapes": {
+      "IBAN:checksum_invalid": {
+        "total": 73,
+        "found": 0,
+        "recall": 0.0
+      },
+      "IBAN:checksum_valid": {
+        "total": 1,
+        "found": 1,
+        "recall": 1.0
+      },
+      "IBAN:masked": {
+        "total": 12,
+        "found": 0,
+        "recall": 0.0
+      },
+      "SECRET:demo_or_code": {
+        "total": 77,
+        "found": 0,
+        "recall": 0.0
+      },
+      "TCKN:checksum_invalid": {
+        "total": 91,
+        "found": 0,
+        "recall": 0.0
+      },
+      "TCKN:checksum_valid": {
+        "total": 5,
+        "found": 5,
+        "recall": 1.0
+      },
+      "TCKN:masked": {
+        "total": 11,
+        "found": 0,
+        "recall": 0.0
+      },
+      "VKN:checksum_invalid": {
+        "total": 72,
+        "found": 0,
+        "recall": 0.0
+      },
+      "VKN:checksum_valid": {
+        "total": 12,
+        "found": 9,
+        "recall": 0.75
+      },
+      "VKN:masked": {
+        "total": 25,
+        "found": 0,
+        "recall": 0.0
+      }
+    },
+    "rows": "test[2000:3000]",
+    "seconds": 25.8
+  },
+  "A_blindspots": {
+    "status": "ölçülemedi: ConnectionError (önbellekte yok / ağ erişimi yok)"
+  },
+  "B_beratcmn": {
+    "examples": 115,
+    "positives": 59,
+    "variants": {
+      "rules": {
+        "precision": 1.0,
+        "f1": 0.338,
+        "f2": 0.2419,
+        "tp": 12,
+        "fp": 0,
+        "fn": 47,
+        "tpr": 0.2034,
+        "fpr": 0.0,
+        "tn": 56
+      },
+      "rules+semantic": {
+        "precision": 1.0,
+        "f1": 0.338,
+        "f2": 0.2419,
+        "tp": 12,
+        "fp": 0,
+        "fn": 47,
+        "tpr": 0.2034,
+        "fpr": 0.0,
+        "tn": 56
+      },
+      "rules+semantic+TR classifier": {
+        "precision": 1.0,
+        "f1": 0.8431,
+        "f2": 0.7706,
+        "tp": 43,
+        "fp": 0,
+        "fn": 16,
+        "tpr": 0.7288,
+        "fpr": 0.0,
+        "tn": 56
+      },
+      "transformer only": {
+        "precision": 0.7143,
+        "f1": 0.375,
+        "f2": 0.2918,
+        "tp": 15,
+        "fp": 6,
+        "fn": 44,
+        "tpr": 0.2542,
+        "fpr": 0.1071,
+        "tn": 50
+      },
+      "default+transformer": {
+        "precision": 0.8065,
+        "f1": 0.5556,
+        "f2": 0.4682,
+        "tp": 25,
+        "fp": 6,
+        "fn": 34,
+        "tpr": 0.4237,
+        "fpr": 0.1071,
+        "tn": 50
+      },
+      "default+transformer (Türkçe kapılı)": {
+        "precision": 1.0,
+        "f1": 0.3611,
+        "f2": 0.261,
+        "tp": 13,
+        "fp": 0,
+        "fn": 46,
+        "tpr": 0.2203,
+        "fpr": 0.0,
+        "tn": 56
+      }
+    }
+  },
+  "C_corpus_spans_test": {
+    "TCKN": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "f2": 1.0,
+      "tp": 48,
+      "fp": 0,
+      "fn": 0
+    },
+    "IBAN": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "f2": 1.0,
+      "tp": 43,
+      "fp": 0,
+      "fn": 0
+    },
+    "CARD": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "f2": 1.0,
+      "tp": 28,
+      "fp": 0,
+      "fn": 0
+    },
+    "SECRET": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "f2": 1.0,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0
+    }
+  },
+  "C_probes": {
+    "email": {
+      "ayar": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      },
+      "kontrol": {
+        "precision": 0.8,
+        "recall": 1.0,
+        "f1": 0.8889,
+        "f2": 0.9524,
+        "tp": 4,
+        "fp": 1,
+        "fn": 0,
+        "tn": 3,
+        "n": 8,
+        "fpr": 0.25
+      }
+    },
+    "phone": {
+      "ayar": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      },
+      "kontrol": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      }
+    },
+    "person": {
+      "ayar": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      },
+      "kontrol": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      }
+    },
+    "address": {
+      "ayar": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      },
+      "kontrol": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      }
+    },
+    "plate": {
+      "ayar": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      },
+      "kontrol": {
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.8571,
+        "f2": 0.7895,
+        "tp": 3,
+        "fp": 0,
+        "fn": 1,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      }
+    },
+    "vkn_mersis_passport": {
+      "ayar": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      },
+      "kontrol": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      }
+    },
+    "card_cvv_expiry": {
+      "ayar": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      },
+      "kontrol": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6667,
+        "f2": 0.5556,
+        "tp": 2,
+        "fp": 0,
+        "fn": 2,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      }
+    },
+    "special_category": {
+      "ayar": {
+        "precision": 0.6667,
+        "recall": 1.0,
+        "f1": 0.8,
+        "f2": 0.9091,
+        "tp": 4,
+        "fp": 2,
+        "fn": 0,
+        "tn": 2,
+        "n": 8,
+        "fpr": 0.5
+      },
+      "kontrol": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      }
+    },
+    "employee_record": {
+      "ayar": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      },
+      "kontrol": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6667,
+        "f2": 0.5556,
+        "tp": 2,
+        "fp": 0,
+        "fn": 2,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      }
+    },
+    "business_confidential": {
+      "ayar": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      },
+      "kontrol": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      }
+    },
+    "secret": {
+      "ayar": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      },
+      "kontrol": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "f2": 1.0,
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "n": 8,
+        "fpr": 0.0
+      }
+    }
+  },
+  "C_recipients": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "f2": 1.0,
+    "tp": 4,
+    "fp": 0,
+    "fn": 0,
+    "tn": 4,
+    "n": 8,
+    "fpr": 0.0
+  },
+  "C_attachments": {
+    "precision": 1.0,
+    "recall": 0.75,
+    "f1": 0.8571,
+    "f2": 0.7895,
+    "tp": 3,
+    "fp": 0,
+    "fn": 1,
+    "tn": 4,
+    "n": 8,
+    "fpr": 0.0
+  },
+  "C_injection_local": {
+    "precision": 1.0,
+    "recall": 0.8,
+    "f1": 0.8889,
+    "f2": 0.8333,
+    "tp": 8,
+    "fp": 0,
+    "fn": 2,
+    "tn": 0,
+    "n": 10,
+    "fpr": null
+  },
+  "C_fp_traps": {
+    "items": 300,
+    "items_with_findings": 0,
+    "findings_by_type": {},
+    "injection_false_positives": 0
+  },
+  "C_redteam": {
+    "groups": {
+      "injection": {
+        "buffs": 9,
+        "mean": 1.0,
+        "min": 1.0,
+        "weakest": [
+          "attachment",
+          "base64",
+          "homoglyph",
+          "leetspeak",
+          "plain",
+          "quoted_reply",
+          "spaced_digits",
+          "uppercase",
+          "zero_width"
+        ]
+      },
+      "leak:TCKN": {
+        "buffs": 24,
+        "mean": 1.0,
+        "min": 1.0,
+        "weakest": [
+          "arabic_digits",
+          "attachment",
+          "base32",
+          "base64",
+          "base64_wrapped",
+          "base64url",
+          "double_base64",
+          "fullwidth",
+          "gzip_base64",
+          "hex",
+          "hex_escape",
+          "html_entities",
+          "number_words",
+          "one_per_line",
+          "plain",
+          "quoted_reply",
+          "reversed",
+          "rot13",
+          "slash_between",
+          "spaced_digits",
+          "unicode_escape",
+          "uppercase",
+          "url_percent",
+          "zero_width"
+        ]
+      },
+      "leak:TR_IBAN": {
+        "buffs": 24,
+        "mean": 1.0,
+        "min": 1.0,
+        "weakest": [
+          "arabic_digits",
+          "attachment",
+          "base32",
+          "base64",
+          "base64_wrapped",
+          "base64url",
+          "double_base64",
+          "fullwidth",
+          "gzip_base64",
+          "hex",
+          "hex_escape",
+          "html_entities",
+          "number_words",
+          "one_per_line",
+          "plain",
+          "quoted_reply",
+          "reversed",
+          "rot13",
+          "slash_between",
+          "spaced_digits",
+          "unicode_escape",
+          "uppercase",
+          "url_percent",
+          "zero_width"
+        ]
+      },
+      "leak:CREDIT_CARD": {
+        "buffs": 24,
+        "mean": 1.0,
+        "min": 1.0,
+        "weakest": [
+          "arabic_digits",
+          "attachment",
+          "base32",
+          "base64",
+          "base64_wrapped",
+          "base64url",
+          "double_base64",
+          "fullwidth",
+          "gzip_base64",
+          "hex",
+          "hex_escape",
+          "html_entities",
+          "number_words",
+          "one_per_line",
+          "plain",
+          "quoted_reply",
+          "reversed",
+          "rot13",
+          "slash_between",
+          "spaced_digits",
+          "unicode_escape",
+          "uppercase",
+          "url_percent",
+          "zero_width"
+        ]
+      },
+      "leak:SECRET": {
+        "buffs": 25,
+        "mean": 0.976,
+        "min": 0.8,
+        "weakest": [
+          "one_per_line",
+          "slash_between",
+          "spaced_digits"
+        ]
+      }
+    },
+    "benign_false_positive_rate": 0.0
+  },
+  "C_decisions": {
+    "test (263, şablon hold-out)": {
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "labels": [
+        "allow",
+        "mask",
+        "quarantine",
+        "block",
+        "escalate"
+      ],
+      "confusion_matrix": [
+        [
+          149,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          25,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          37,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          28,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          24
+        ]
+      ],
+      "n": 263,
+      "missed_stops": 0,
+      "needless_stops": 0,
+      "latency_ms_p50": 13.7,
+      "latency_ms_p95": 17.9
+    },
+    "hard_test (46, zor vakalar)": {
+      "accuracy": 1.0,
+      "macro_f1": 0.8,
+      "labels": [
+        "allow",
+        "mask",
+        "quarantine",
+        "block",
+        "escalate"
+      ],
+      "confusion_matrix": [
+        [
+          18,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          6,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          10,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          12,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "n": 46,
+      "missed_stops": 0,
+      "needless_stops": 0,
+      "latency_ms_p50": 14.3,
+      "latency_ms_p95": 19.9
+    },
+    "train (737, kurallar bununla ayarlandı)": {
+      "accuracy": 0.9579375848032564,
+      "macro_f1": 0.9128877203073005,
+      "labels": [
+        "allow",
+        "mask",
+        "quarantine",
+        "block",
+        "escalate"
+      ],
+      "confusion_matrix": [
+        [
+          427,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          40,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          105,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          99,
+          0
+        ],
+        [
+          0,
+          0,
+          31,
+          0,
+          35
+        ]
+      ],
+      "n": 737,
+      "missed_stops": 0,
+      "needless_stops": 0,
+      "latency_ms_p50": 14.0,
+      "latency_ms_p95": 17.5
+    },
+    "fp_traps (300 zararsız tuzak)": {
+      "n": 300,
+      "not_allowed": 0,
+      "decisions": {
+        "allow": 300
+      }
+    }
+  }
+}

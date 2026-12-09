@@ -198,7 +198,7 @@ def test_encrypted_zip_in_mail_is_reported_not_skipped(masker, retriever, tmp_pa
 
 
 def test_encrypted_pdf_is_unscannable(masker, retriever, tmp_path):
-    from pypdf import PdfWriter
+    PdfWriter = pytest.importorskip("pypdf").PdfWriter
 
     writer = PdfWriter()
     writer.add_blank_page(width=200, height=200)

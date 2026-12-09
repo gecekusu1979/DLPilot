@@ -30,6 +30,7 @@ class RiskAssessment:
     injection_signals: tuple[str, ...] = ()
     injection_channels: tuple[str, ...] = ()
     injection_score: float = 0.0
+    injection_classifier_score: float | None = None  # Turkish injection classifier (None = off)
     # Largest number of distinct values of one identifier type (TCKN/IBAN/card).
     bulk_count: int = 0
     bulk_level: str = ""  # "", "bulk" (>= DLPILOT_BULK_THRESHOLD) or "critical" (>= DLPILOT_BULK_BLOCK)
@@ -134,6 +135,7 @@ def assess_risk(event, findings, enabled: bool = True) -> RiskAssessment:
     score = min(100, score)
     return RiskAssessment(score, risk_tier(score), tuple(factors), injection, ambiguous,
                           injection_result.matched_signals, injection_result.channels, injection_result.score,
+                          injection_classifier_score=injection_result.classifier_score,
                           bulk_count=bulk_count, bulk_level=bulk_level)
 
 

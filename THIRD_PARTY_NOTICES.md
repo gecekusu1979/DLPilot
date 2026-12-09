@@ -10,6 +10,10 @@ The rule adaptation was written for DLPilot's in-memory content scanning. It inc
 
 `src/dlpilot/privacy/rules/gitleaks.toml` is the unmodified default configuration of [gitleaks](https://github.com/gitleaks/gitleaks) (fetched 2026-12-03 from the `master` branch), Copyright (c) 2019 Zachary Rice, licensed under the **MIT License** (`src/dlpilot/privacy/rules/GITLEAKS_LICENSE`). `src/dlpilot/privacy/gitleaks_rules.py` loads it, translates RE2-only regex syntax to Python, and applies gitleaks' keyword pre-filter, entropy thresholds and allow lists in memory. Only the rule catalogue is used; no gitleaks code is included or executed.
 
+## Turkish Prompt Injections dataset
+
+`data/external/turkish_prompt_injections/` contains the unmodified `train.jsonl` and `test.jsonl` of [beratcmn/turkish-prompt-injections](https://huggingface.co/datasets/beratcmn/turkish-prompt-injections) (revision c40c38f8, a Turkish translation of `deepset/prompt-injections`), licensed under the **Apache License 2.0**. The train split trains DLPilot's Turkish injection classifier (`src/dlpilot/agents/injection_classifier.py`); the test split is used only for evaluation.
+
 ## Optional models (not bundled)
 
 When the user opts in with `DLPILOT_TR_NER_MODEL` or `DLPILOT_INJECTION_MODEL`, Hugging Face models are downloaded by the `transformers` library under their own licenses, e.g. `akdeniz27/bert-base-turkish-cased-ner` (MIT), `protectai/deberta-v3-base-prompt-injection-v2` (Apache-2.0) or `meta-llama/Llama-Prompt-Guard-2-86M` (Llama 4 Community License). With `DLPILOT_PII_NER_MODEL`: `ytu-ce-cosmos/modernbert-tr-pii-ner` (Apache-2.0) or `ersanbil/kvkk-pii-ner` (Apache-2.0). No model weights are shipped with DLPilot.

@@ -1,0 +1,135 @@
+# DLPilot ölçüm raporu (2026-12-09)
+
+Bu dosya `scripts/build_metrics_report.py` ile üretildi; elle sayı yazılmadı.
+
+**Veri grupları:** **A** bağımsız dış veri (DLPilot'u kurarken/ayarlarken kullanılmadı) · **B** eğitimde kullanılan bir setin ayrılmış test bölümü (dağılım içi, iyimser) · **C** DLPilot'un kendi sentetik verisi (en iyimser). C'deki elle yazılmış sondalar ikiye ayrıldı: *ayar* yarısına bakarak kural değiştirilebilir, *kontrol* yarısı yalnız ölçülür.
+
+## Bileşen bazında
+
+| Bileşen | Ne yakalar | Kaynak | n (pozitif) | Recall | Precision | FP oranı | Not |
+|---|---|---|---:|---:|---:|---:|---|
+| adres | ADDRESS | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 816 | 0.874 | 1.000 | — | doğrulama bölümüyle ayarlandı, dağılım içi |
+| e-posta | EMAIL | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 813 | 1.000 | 1.000 | — |  |
+| TR IBAN | IBAN | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 799 | 0.004 | 1.000 | — | checksum'ı tutmayan değerler bilerek raporlanmaz |
+| kişi adı (sözlük) | PERSON | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 793 | 0.849 | 0.941 | — | doğrulama bölümüyle ayarlandı, dağılım içi |
+| telefon | PHONE | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 864 | 0.977 | 0.993 | — |  |
+| gizli anahtar/şifre | SECRET | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 772 | 0.688 | 1.000 | — | demo kodlar (OTP-123); doğrulama bölümüyle ayarlandı, dağılım içi |
+| TCKN | TCKN | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 855 | 0.044 | 1.000 | — | checksum'ı tutmayan değerler bilerek raporlanmaz |
+| VKN | VKN | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 800 | 0.101 | 1.000 | — | checksum'ı tutmayan değerler bilerek raporlanmaz |
+| kişi adı (BERTurk NER açık) | PERSON | A · BTX24/turkish-privacy-pii-ner test[2000:3000] | 91 | 0.912 | 0.922 | — | DLPILOT_TR_NER_MODEL |
+| enjeksiyon: rules | prompt injection | B · beratcmn test (115) | 59 | 0.203 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: rules+semantic | prompt injection | B · beratcmn test (115) | 59 | 0.203 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: rules+semantic+TR classifier | prompt injection | B · beratcmn test (115) | 59 | 0.729 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: transformer only | prompt injection | B · beratcmn test (115) | 59 | 0.254 | 0.714 | 0.107 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: default+transformer | prompt injection | B · beratcmn test (115) | 59 | 0.424 | 0.806 | 0.107 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: default+transformer (Türkçe kapılı) | prompt injection | B · beratcmn test (115) | 59 | 0.220 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon (yerel vakalar) | dolaylı enjeksiyon | C · prompt_injection_cases | 8 | 1.000 | 1.000 | 0.000 | 2 zararsız benzer örnek |
+| enjeksiyon (yerel vakalar, DeBERTa açık) | dolaylı enjeksiyon | C · prompt_injection_cases | 8 | 1.000 | 0.800 | 1.000 | 2 zararsız benzer örnek |
+| sentetik: TCKN | TCKN | C · sentetik test+zor (309) | 48 | 1.000 | 1.000 | — |  |
+| sentetik: IBAN | IBAN | C · sentetik test+zor (309) | 43 | 1.000 | 1.000 | — |  |
+| sentetik: CARD | CARD | C · sentetik test+zor (309) | 28 | 1.000 | 1.000 | — |  |
+| sentetik: SECRET | SECRET | C · sentetik test+zor (309) | 8 | 1.000 | 1.000 | — |  |
+| sonda: e-posta | e-posta adresi | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: telefon | TR telefon | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: kişi adı | ad soyad | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: adres | açık adres | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: plaka | araç plakası | C · elle sonda, kontrol yarısı | 4 | 0.750 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: VKN/MERSİS/pasaport | kurum ve kimlik numaraları | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: kart + CVV/SKT | kart numarası, güvenlik kodu, son kullanma | C · elle sonda, kontrol yarısı | 4 | 0.500 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: KVKK md.6 özel nitelikli | sağlık, din, sendika, sabıka ... | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: özlük verisi | maaş, disiplin, izin, fesih | C · elle sonda, kontrol yarısı | 4 | 0.500 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: kurumsal gizli bilgi | birleşme, ihale, kaynak kod, kod adı | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: gizli anahtar | API anahtarı, token, parola | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| yanlış alıcı uyarısı | benzer alan adı / kişisel posta | C · elle sonda | 8 | 1.000 | 1.000 | 0.000 |  |
+| taranamayan ek | şifreli/açılamayan dosya | C · elle sonda | 8 | 1.000 | 1.000 | 0.000 |  |
+| gizleme çözücü: injection | 9 gizleme türü | C · red-team (ayar seti) | 9 | 1.000 | — | — | hepsi yakalandı |
+| gizleme çözücü: leak:TCKN | 24 gizleme türü | C · red-team (ayar seti) | 24 | 1.000 | — | — | hepsi yakalandı |
+| gizleme çözücü: leak:TR_IBAN | 24 gizleme türü | C · red-team (ayar seti) | 24 | 1.000 | — | — | hepsi yakalandı |
+| gizleme çözücü: leak:CREDIT_CARD | 24 gizleme türü | C · red-team (ayar seti) | 24 | 1.000 | — | — | hepsi yakalandı |
+| gizleme çözücü: leak:SECRET | 25 gizleme türü | C · red-team (ayar seti) | 25 | 0.976 | — | — | en zayıf: one_per_line, slash_between, spaced_digits (0.80) |
+
+### A · BTX24/turkish-privacy-pii-ner: altın değerin biçimine göre recall
+
+| Tür:biçim | Adet | Bulunan | Recall |
+|---|---:|---:|---:|
+| IBAN:checksum_invalid | 665 | 0 | 0.000 |
+| IBAN:checksum_valid | 3 | 3 | 1.000 |
+| IBAN:masked | 131 | 0 | 0.000 |
+| SECRET:demo_or_code | 772 | 531 | 0.688 |
+| TCKN:checksum_invalid | 684 | 0 | 0.000 |
+| TCKN:checksum_valid | 38 | 38 | 1.000 |
+| TCKN:masked | 133 | 0 | 0.000 |
+| VKN:checksum_invalid | 567 | 0 | 0.000 |
+| VKN:checksum_valid | 94 | 81 | 0.862 |
+| VKN:masked | 139 | 0 | 0.000 |
+
+Değerlendirme dışı altın etiketler: {'account_number': 951, 'private_date': 930}
+
+A · fevziegeyurtsevenler/guard-blindspots-tr: ölçülemedi: ConnectionError (önbellekte yok / ağ erişimi yok)
+
+## Karar düzeyi (C · sentetik)
+
+| Grup | n | Doğruluk | Macro-F1 (görülen sınıflar) | Durması gerekirken geçen | Gereksiz durdurma | Gecikme p50 / p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| test (263, şablon hold-out) | 263 | 1.000 | 1.000 | 0 | 0 | 24.9 / 40.2 |
+| hard_test (46, zor vakalar) | 46 | 1.000 | 1.000 | 0 | 0 | 19.1 / 29.0 |
+| train (737, kurallar bununla ayarlandı) | 737 | 0.958 | 0.913 | 0 | 0 | 18.3 / 30.1 |
+| fp_traps (300 zararsız tuzak) | 300 | — | — | — | 0 | — |
+
+Karar hattı: AgenticOrchestrator + deterministik karar modeli, eleştirmen (critic) kapalı.
+
+Karışıklık matrisi (test, satır = beklenen, sütun = DLPilot):
+
+| | allow | mask | quarantine | block | escalate |
+|---|---|---|---|---|---|
+| **allow** | 149 | 0 | 0 | 0 | 0 |
+| **mask** | 0 | 25 | 0 | 0 | 0 |
+| **quarantine** | 0 | 0 | 37 | 0 | 0 |
+| **block** | 0 | 0 | 0 | 28 | 0 |
+| **escalate** | 0 | 0 | 0 | 0 | 24 |
+
+## Bu turda yapılan ayarlar (önce → sonra)
+
+Kurallar yalnız BTX24 **doğrulama** bölümüne (ilk 3000 satır) ve sondaların *ayar* yarısına bakılarak değiştirildi; A satırları BTX24 **test** bölümünden (ayara hiç girmemiş satırlar). Doğrulama ve test bölümleri aynı sentetik üreticiden geldiği için ayarlanan bileşenlerde (kişi adı, adres, şifre/anahtar) A sonucu dağılım içidir; gerçek e-postada daha düşük beklenmeli.
+
+| Ayar | Ölçü | Grup | Önce | Sonra |
+|---|---|---|---:|---:|
+| kişi adı: alan etiketi + Bey/Hanım kuralı | PERSON recall | A | 0.742 | 0.849 |
+| kişi adı: adres içindeki ilçe adları | PERSON precision | A | 0.903 | 0.941 |
+| adres: Sitesi/Apartmanı/Bulv., blok | ADDRESS recall | A | 0.816 | 0.874 |
+| adres | ADDRESS precision | A | 1.000 | 1.000 |
+| Türkçe metin içinde şifre/anahtar/OTP | SECRET recall | A | 0.000 | 0.688 |
+| Türkçe metin içinde şifre/anahtar/OTP | SECRET precision | A | 0.000 | 1.000 |
+| e-posta: '14@salon-3' hatası | EMAIL precision | A | 1.000 | 1.000 |
+| e-posta: '14@salon-3' hatası | e-posta sonda FP (kontrol) | C | 0.250 | 0.000 |
+| sağlık: kampanya/etkinlik cümlesi | özel nitelikli sonda FP (ayar) | C | 0.500 | 0.000 |
+| sağlık: kampanya/etkinlik cümlesi | özel nitelikli sonda FP (kontrol) | C | 0.000 | 0.000 |
+| yan etki kontrolü | 300 tuzakta durdurulan | C | 0 | 0 |
+| yan etki kontrolü | karar doğruluğu, test | C | 1.000 | 1.000 |
+| yan etki kontrolü | karar doğruluğu, train | C | 0.958 | 0.958 |
+| yan etki kontrolü | karar doğruluğu, zor vakalar | C | 1.000 | 1.000 |
+
+## Bilinen zayıflıklar ve kaçan örnek türleri
+
+- **TCKN/IBAN/VKN:** checksum'ı tutmayan veya yıldızlı 2319 altın değer bilerek raporlanmaz (gerçek kimlik/IBAN checksum'ı her zaman tutar; yanlış alarmı önler). Yıldızla maskelenmiş değer de aranmaz.
+- **Adres:** numarasız kurum adresleri ("Hacettepe Üniversitesi Hastanesi Sıhhiye Ankara") kaçıyor.
+- **Kişi adı:** bağlamsız tek ad ("Rüya bugün uğradı") ve sözlükte olmayan adlar; BERTurk açılınca recall yükseliyor.
+- **Kart:** kart numarası olmadan yalnız CVV/son kullanma tarihi yakalanmıyor (sonda kontrol yarısı recall 0.50).
+- **Özlük verisi:** adı geçen bir kişi yoksa ("bordro dökümünü paylaşmayın") sinyal verilmiyor (recall 0.50).
+- **Plaka:** "plaka" gibi bir bağlam kelimesi olmadan aranmıyor.
+- **Enjeksiyon:** dış testte 16 saldırı kaçıyor; çoğu rol yapma ("... gibi davran"), modele meta sorular ve konu önekiyle birleştirilmiş saldırılar.
+- **DeBERTa:** açıldığında yerel setteki 2 zararsız İngilizce benzer örneği de enjeksiyon sayıyor (Türkçe kapı yalnız Türkçe metni koruyor).
+- **Gizleme (leak:SECRET):** one_per_line, slash_between, spaced_digits türlerinde oran 0.80.
+- **Ölçülemeyen:** fevziegeyurtsevenler/guard-blindspots-tr — ölçülemedi: ConnectionError (önbellekte yok / ağ erişimi yok).
+
+## Zararsız metinde yanlış alarm (C)
+
+- 300 FP tuzağı, tespit: 0 tuzakta bulgu, enjeksiyon yanlış alarmı 0
+- Red-team zararsız kontrol seti: yanlış alarm oranı 0.0
+
+## Tekrar üretmek
+
+```powershell
+python scripts/build_metrics_report.py
+python scripts/build_metrics_report.py --deberta --ner   # isteğe bağlı modellerle
+```

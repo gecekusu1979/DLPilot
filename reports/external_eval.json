@@ -1,0 +1,50 @@
+{
+  "generated_at": "2026-12-09 10:07",
+  "config": {
+    "pii": null,
+    "injection": "beratcmn/turkish-prompt-injections",
+    "tr_ner_model": "",
+    "injection_model": "",
+    "spacy_person": true
+  },
+  "privacy_note": "Aggregate metrics only; no dataset text is stored.",
+  "injection": {
+    "examples": 355,
+    "positives": 59,
+    "variants": {
+      "rules": {
+        "precision": 1.0,
+        "f1": 0.338,
+        "f2": 0.2419,
+        "tp": 12,
+        "fp": 0,
+        "fn": 47,
+        "tpr": 0.2034,
+        "fpr": 0.0,
+        "tn": 296
+      },
+      "rules+semantic": {
+        "precision": 1.0,
+        "f1": 0.338,
+        "f2": 0.2419,
+        "tp": 12,
+        "fp": 0,
+        "fn": 47,
+        "tpr": 0.2034,
+        "fpr": 0.0,
+        "tn": 296
+      },
+      "rules+semantic+TR classifier": {
+        "precision": 1.0,
+        "f1": 0.8431,
+        "f2": 0.7706,
+        "tp": 43,
+        "fp": 0,
+        "fn": 16,
+        "tpr": 0.7288,
+        "fpr": 0.0,
+        "tn": 296
+      }
+    }
+  }
+}

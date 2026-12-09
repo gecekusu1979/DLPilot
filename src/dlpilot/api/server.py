@@ -204,6 +204,7 @@ def _detector_breakdown(result) -> dict:
         "prompt_injection": {
             "detected": result.risk.prompt_injection,
             "score": result.risk.injection_score,
+            "classifier_score": result.risk.injection_classifier_score,
             "signals": list(result.risk.injection_signals),
             "channels": list(result.risk.injection_channels),
             "indirect": bool(result.risk.injection_channels)

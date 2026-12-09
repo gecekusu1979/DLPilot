@@ -78,6 +78,24 @@ SECRET_RULES: tuple[SecretRule, ...] = (
     # so that "şifre: değiştirildi" is not a finding.
     SecretRule("generic-password-tr", r"(?:[şs][i1]fr[e3]|p[a4]r[o0]l[a4])(?:si|sı|niz|m)?\s*[:=]\s*[\"']?"
                r"((?=[^\"'\s]*[0-9!@#$%^&*?])[^\"'\s]{8,64})", "medium", 1, _I, 3.0),
+    # Turkish credential named in running text: "geçici şifre DemoPass-2026! olarak atandı",
+    # "API anahtarı alanında api_x_392911", "OTP kodu OTP-906351". The value must mix
+    # letters and digits (not a date, an order number or a plain word).
+    SecretRule("generic-credential-tr",
+               r"(?<![\wçğıöşü])(?:ge[çc]ici\s+[şs]ifre|tek\s+kullan[ıi]ml[ıi]k\s+[şs]ifre|[şs]ifre(?:si)?|parola(?:s[ıi])?"
+               r"|(?:api|test|eri[şs]im|oturum|gizli)\s+anahtar[ıi]|eri[şs]im\s+(?:kodu|token[ıi])|(?:reset|access)\s+token"
+               r"|recovery\s+code"
+               r"|(?:sistem\s+)?token[ıi]?|kurtarma\s+kodu|do[ğg]rulama\s+kodu|g[üu]venlik\s+kodu|otp\s+kodu"
+               r"|s[ıi]f[ıi]rlama\s+kodu)"
+               # Bound to the value by a field word, by ":"/"=", or by a recording verb after it
+               # ("... X olarak atandı"); "Şifre ISO27001 uyumlu", "token gpt4o-mini modeline" are not.
+               r"(?:(?:\s+(?:alan[ıi]nda|alan[ıi]na|hanesinde|sat[ıi]r[ıi]nda|k[ıi]sm[ıi]nda|b[öo]l[üu]m[üu]ne"
+               r"|i[çc]in|olarak|de[ğg]eri|parametresi)){1,2}\s*[:=]?\s+|\s*[:=]\s*"
+               r"|\s+(?=\S{6,64}[\s,;.!?]+(?:olarak|[şs]eklinde|kaydedildi|girildi|atand[ıi]|olu[şs]turuldu"
+               r"|[üu]retildi|yaz[ıi]yor|mevcut|bulunuyor|ge[çc]iyor|g[öo]r[üu]n[üu]yor|eklen|yer\s+al)))"
+               # the value: letters and digits, not an e-mail address or a path
+               r"[\"']?((?=[^\"'\s]*\d)(?=[^\"'\s]*[A-Za-z])[A-Za-z0-9][^\"'\s,;@/]{5,63}?)[\"']?"
+               r"(?=[\s,;.!?]*(?:\s|$))", "medium", 1, _I),
 )
 
 _PLACEHOLDERS = (

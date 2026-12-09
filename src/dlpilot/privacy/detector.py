@@ -72,7 +72,15 @@ def _email_findings(text: str) -> list[Finding]:
     return [Finding(entity_type="EMAIL_ADDRESS", start=m.start(), end=m.end(), score=0.85,
                     source="regex", rule_id="email")
             for m in _EMAIL.finditer(text)
-            if not m.group(0).startswith((".", "-")) and not _ASSET.search(m.group(0))]
+            if not m.group(0).startswith((".", "-")) and not _ASSET.search(m.group(0))
+            and not _not_an_address(m.group(0))]
+
+
+def _not_an_address(value: str) -> bool:
+    """A dot-less domain is allowed ("ad@intranet", "destek@sunucu1"), but "14@salon-3"
+    (a time and a room) is not an address: digits-only local part and a digit in the domain."""
+    local, _, domain = value.partition("@")
+    return "." not in domain and local.isdigit() and any(c.isdigit() for c in domain)
 
 
 def _merge_findings(findings: list[Finding]) -> list[Finding]:

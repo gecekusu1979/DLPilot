@@ -13,6 +13,8 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline, make_union
 
+from .injection_classifier import score as classifier_score
+
 
 INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("en_ignore_prior", re.compile(
@@ -167,6 +169,8 @@ class InjectionAnalysis:
     # hits are *indirect* injection (Azure Prompt Shields' document attacks).
     channels: tuple[str, ...] = ()
     transformer_score: float | None = None
+    # Turkish injection classifier (agents/injection_classifier.py): best probability, None when off.
+    classifier_score: float | None = None
 
     @property
     def indirect(self) -> bool:
@@ -414,13 +418,20 @@ def analyze_prompt_injection(text: str, semantic_threshold: float = 0.72) -> Inj
     # in an attachment is not diluted by a long, benign author text.
     parts = split_channels(text)
     transformer_best: float | None = None
+    classifier_best: float | None = None
     channels: list[str] = []
-    voted = False
+    voted = classified = False
     for name, part in parts:
         part_hit = False
         if matched:
             part_signals, _ = _rule_and_semantic(part, semantic_threshold)
             part_hit = bool(part_signals)
+        c_result = classifier_score(part)
+        if c_result is not None:
+            c_prob, c_threshold = c_result
+            classifier_best = max(classifier_best or 0.0, c_prob)
+            if c_prob >= c_threshold:
+                part_hit = classified = True
         t_score = transformer_injection_score(part)
         if t_score is not None:
             transformer_best = max(transformer_best or 0.0, t_score)
@@ -428,6 +439,9 @@ def analyze_prompt_injection(text: str, semantic_threshold: float = 0.72) -> Inj
                 part_hit = voted = True
         if part_hit:
             channels.append(name)
+    if classified:
+        matched.append("tr_injection_classifier")
+        score = max(score, classifier_best)
     if voted:
         if "transformer_classifier" not in matched:
             matched.append("transformer_classifier")
@@ -441,4 +455,5 @@ def analyze_prompt_injection(text: str, semantic_threshold: float = 0.72) -> Inj
         matched_signals=tuple(matched),
         channels=tuple(channels),
         transformer_score=transformer_best,
+        classifier_score=None if classifier_best is None else round(classifier_best, 4),
     )

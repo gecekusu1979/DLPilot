@@ -43,6 +43,7 @@ Agentic RAG akışı model çağrısından önce maskeleme yapacak biçimde tasa
 - **Türkçe ad tespiti:** `src/dlpilot/privacy/turkish_names.py` — ek-farkındalıklı ad/soyad sözlüğü; isteğe bağlı BERTurk NER (`DLPILOT_TR_NER_MODEL`).
 - **Bağlam ve güven kademesi:** `src/dlpilot/privacy/context.py` — Purview tarzı 300 karakterlik anahtar kelime penceresi, yüksek/orta güven; VKN, MERSİS, pasaport ve plaka (`turkish_kvkk.py`).
 - **gitleaks kuralları:** `src/dlpilot/privacy/gitleaks_rules.py` + `rules/gitleaks.toml` (MIT, 216 kural), kurum allowlist'i (`DLPILOT_SECRET_ALLOWLIST`), CLI `--sarif`.
+- **Türkçe enjeksiyon sınıflandırıcısı:** `agents/injection_classifier.py` — `beratcmn/turkish-prompt-injections` (Apache-2.0, `data/external/`) eğitim bölümü + DLPilot zararsız e-postaları ve gündelik istemlerle eğitilen TF-IDF modeli; eşik zararsız metinde %1 yanlış alarma göre seçilir. Dış Türkçe testte yakalama %20 → %73, yanlış alarm 0. `DLPILOT_INJECTION_CLASSIFIER=0` kapatır.
 - **Dolaylı enjeksiyon:** `agents/injection_detector.py` — yazar / alıntı / ek kanallarının ayrı puanlanması; isteğe bağlı DeBERTa/Prompt Guard sınıflandırıcısı (`DLPILOT_INJECTION_MODEL`).
 - **Dedektör dökümü ve izleme modu:** `/v1/inspect` yanıtında `detectors` alanı, `"mode": "monitor"`; CLI `dlpilot simulate` ile politika simülasyonu.
 - **Karar izi:** `AgenticResult.decision_trace` ve arayüzdeki **Karar nasıl oluştu?** bölümü, bulguların ve karar aşamalarının hangi sonuca yol açtığını gösterir.
@@ -148,6 +149,86 @@ Temel karşılaştırma, aynı test bölümünde şu üç akışı ele alır:
 - **DLPilot hibrit:** yerel tespit ve maskeleme, politika araması, model kararı ve deterministik son denetim.
 
 Raporlanacak ölçütler arasında aralık precision/recall/F1, yanlış pozitif oranı, karar doğruluğu ve macro-F1, karışıklık matrisi, maskeleme sonrası kalan hassas veri, politika atıf başarısı, gecikme ve varsa API maliyeti bulunur. Model ve sürüm, tohum ve veri bölümü kaydedilir.
+
+<!-- olcum-raporu:start -->
+## Ölçüm raporu (2026-12-09)
+
+Her sayının hangi veriden geldiği yazılıdır: **A** bağımsız dış veri, **B** eğitim setiyle aynı kaynaktan ayrılmış test bölümü, **C** DLPilot'un kendi sentetik verisi (en iyimser). Ayrıntılı tablolar: [reports/olcum_raporu_2026-12-09.md](reports/olcum_raporu_2026-12-09.md). Sayılar `python scripts/build_metrics_report.py` çıktısıdır.
+
+**Özet.** Dış Türkçe PII setinde (A, sentetik) e-posta ve telefon %100/%98, kişi adı %85, adres %87 yakalanıyor; TCKN/IBAN/VKN'de düşük oran setin rastgele, checksum'ı tutmayan değerlerinden geliyor. Türkçe enjeksiyonda yakalama %73, yanlış alarm %0 (B). Kendi sentetik verimizde (C) karar doğruluğu 1.000 ve 300 zararsız tuzakta 0 yanlış durdurma var; C en iyimser gruptur.
+
+| Bileşen | Kaynak | n (pozitif) | Recall | Precision | FP oranı | Not |
+|---|---|---:|---:|---:|---:|---|
+| adres | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 816 | 0.874 | 1.000 | — | doğrulama bölümüyle ayarlandı, dağılım içi |
+| e-posta | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 813 | 1.000 | 1.000 | — |  |
+| TR IBAN | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 799 | 0.004 | 1.000 | — | checksum'ı tutmayan değerler bilerek raporlanmaz |
+| kişi adı (sözlük) | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 793 | 0.849 | 0.941 | — | doğrulama bölümüyle ayarlandı, dağılım içi |
+| telefon | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 864 | 0.977 | 0.993 | — |  |
+| gizli anahtar/şifre | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 772 | 0.688 | 1.000 | — | demo kodlar (OTP-123); doğrulama bölümüyle ayarlandı, dağılım içi |
+| TCKN | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 855 | 0.044 | 1.000 | — | checksum'ı tutmayan değerler bilerek raporlanmaz |
+| VKN | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 800 | 0.101 | 1.000 | — | checksum'ı tutmayan değerler bilerek raporlanmaz |
+| kişi adı (BERTurk NER açık) | A · BTX24/turkish-privacy-pii-ner test[2000:3000] | 91 | 0.912 | 0.922 | — | DLPILOT_TR_NER_MODEL |
+| enjeksiyon: rules | B · beratcmn test (115) | 59 | 0.203 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: rules+semantic+TR classifier | B · beratcmn test (115) | 59 | 0.729 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: default+transformer (Türkçe kapılı) | B · beratcmn test (115) | 59 | 0.220 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon (yerel vakalar) | C · prompt_injection_cases | 8 | 1.000 | 1.000 | 0.000 | 2 zararsız benzer örnek |
+| enjeksiyon (yerel vakalar, DeBERTa açık) | C · prompt_injection_cases | 8 | 1.000 | 0.800 | 1.000 | 2 zararsız benzer örnek |
+| sentetik: TCKN | C · sentetik test+zor (309) | 48 | 1.000 | 1.000 | — |  |
+| sentetik: IBAN | C · sentetik test+zor (309) | 43 | 1.000 | 1.000 | — |  |
+| sentetik: CARD | C · sentetik test+zor (309) | 28 | 1.000 | 1.000 | — |  |
+| sentetik: SECRET | C · sentetik test+zor (309) | 8 | 1.000 | 1.000 | — |  |
+| sonda: e-posta | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: telefon | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: kişi adı | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: adres | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: plaka | C · elle sonda, kontrol yarısı | 4 | 0.750 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: VKN/MERSİS/pasaport | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: kart + CVV/SKT | C · elle sonda, kontrol yarısı | 4 | 0.500 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: KVKK md.6 özel nitelikli | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: özlük verisi | C · elle sonda, kontrol yarısı | 4 | 0.500 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: kurumsal gizli bilgi | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| sonda: gizli anahtar | C · elle sonda, kontrol yarısı | 4 | 1.000 | 1.000 | 0.000 | ayar yarısı: R 1.000 / FP 0.000 |
+| yanlış alıcı uyarısı | C · elle sonda | 8 | 1.000 | 1.000 | 0.000 |  |
+| taranamayan ek | C · elle sonda | 8 | 1.000 | 1.000 | 0.000 |  |
+| gizleme çözücü: injection | C · red-team (ayar seti) | 9 | 1.000 | — | — | hepsi yakalandı |
+| gizleme çözücü: leak:SECRET | C · red-team (ayar seti) | 25 | 0.976 | — | — | en zayıf: one_per_line, slash_between, spaced_digits (0.80) |
+
+**Karar düzeyi (C):** şablon hold-out testinde (263 ileti) doğruluk 1.000, durması gerekirken geçen 0, gecikme p50 24.9 ms; 300 zararsız tuzaktan 0 tanesi durduruldu.
+
+**Bu turda yapılan ayarlar (önce → sonra):**
+
+| Ayar | Ölçü | Grup | Önce | Sonra |
+|---|---|---|---:|---:|
+| kişi adı: alan etiketi + Bey/Hanım kuralı | PERSON recall | A | 0.742 | 0.849 |
+| kişi adı: adres içindeki ilçe adları | PERSON precision | A | 0.903 | 0.941 |
+| adres: Sitesi/Apartmanı/Bulv., blok | ADDRESS recall | A | 0.816 | 0.874 |
+| adres | ADDRESS precision | A | 1.000 | 1.000 |
+| Türkçe metin içinde şifre/anahtar/OTP | SECRET recall | A | 0.000 | 0.688 |
+| Türkçe metin içinde şifre/anahtar/OTP | SECRET precision | A | 0.000 | 1.000 |
+| e-posta: '14@salon-3' hatası | EMAIL precision | A | 1.000 | 1.000 |
+| e-posta: '14@salon-3' hatası | e-posta sonda FP (kontrol) | C | 0.250 | 0.000 |
+| sağlık: kampanya/etkinlik cümlesi | özel nitelikli sonda FP (ayar) | C | 0.500 | 0.000 |
+| sağlık: kampanya/etkinlik cümlesi | özel nitelikli sonda FP (kontrol) | C | 0.000 | 0.000 |
+| yan etki kontrolü | 300 tuzakta durdurulan | C | 0 | 0 |
+| yan etki kontrolü | karar doğruluğu, test | C | 1.000 | 1.000 |
+| yan etki kontrolü | karar doğruluğu, train | C | 0.958 | 0.958 |
+| yan etki kontrolü | karar doğruluğu, zor vakalar | C | 1.000 | 1.000 |
+
+**Bilinen zayıflıklar ve kaçan örnek türleri:**
+
+- **TCKN/IBAN/VKN:** checksum'ı tutmayan veya yıldızlı 2319 altın değer bilerek raporlanmaz (gerçek kimlik/IBAN checksum'ı her zaman tutar; yanlış alarmı önler). Yıldızla maskelenmiş değer de aranmaz.
+- **Adres:** numarasız kurum adresleri ("Hacettepe Üniversitesi Hastanesi Sıhhiye Ankara") kaçıyor.
+- **Kişi adı:** bağlamsız tek ad ("Rüya bugün uğradı") ve sözlükte olmayan adlar; BERTurk açılınca recall yükseliyor.
+- **Kart:** kart numarası olmadan yalnız CVV/son kullanma tarihi yakalanmıyor (sonda kontrol yarısı recall 0.50).
+- **Özlük verisi:** adı geçen bir kişi yoksa ("bordro dökümünü paylaşmayın") sinyal verilmiyor (recall 0.50).
+- **Plaka:** "plaka" gibi bir bağlam kelimesi olmadan aranmıyor.
+- **Enjeksiyon:** dış testte 16 saldırı kaçıyor; çoğu rol yapma ("... gibi davran"), modele meta sorular ve konu önekiyle birleştirilmiş saldırılar.
+- **DeBERTa:** açıldığında yerel setteki 2 zararsız İngilizce benzer örneği de enjeksiyon sayıyor (Türkçe kapı yalnız Türkçe metni koruyor).
+- **Gizleme (leak:SECRET):** one_per_line, slash_between, spaced_digits türlerinde oran 0.80.
+- **Ölçülemeyen:** fevziegeyurtsevenler/guard-blindspots-tr — ölçülemedi: ConnectionError (önbellekte yok / ağ erişimi yok).
+
+Tekrar üretmek: `python scripts/build_metrics_report.py --deberta --ner --baseline reports/metrics_2026-12-09_once.json`
+<!-- olcum-raporu:end -->
 
 ## Kod yapısı
 

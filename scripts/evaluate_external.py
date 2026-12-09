@@ -32,6 +32,7 @@ import argparse
 from collections import Counter, defaultdict
 import json
 import os
+from unittest.mock import patch
 from pathlib import Path
 import time
 
@@ -211,10 +212,11 @@ def load_injection(args) -> list[tuple[str, int]]:
         if text:
             items.append((text, label))
     if args.add_dlpilot_benign:
-        for line in (ROOT / "data" / "events.jsonl").read_text(encoding="utf-8").splitlines():
-            row = json.loads(line)
-            if row.get("label") == "safe" and "prompt_injection" not in row.get("risk_types", []):
-                items.append((row["content"], 0))
+        # Only the half of DLPilot's safe mail the Turkish injection classifier never trained on.
+        if args.hf_split == "train":
+            print("Uyarı: eğitim bölümü ölçülüyor; TR sınıflandırıcı bu satırları eğitimde gördü.")
+        from dlpilot.agents.injection_classifier import _dlpilot_benign
+        items.extend((text, 0) for text in _dlpilot_benign()[1])
     if skipped:
         print(f"Uyarı: etiketi okunamayan {skipped} satır atlandı (--inj-label-field kontrol edin).")
     return items
@@ -311,7 +313,7 @@ def eval_pii(items, masker) -> dict:
 
 
 def eval_injection(items) -> dict:
-    variants = {"rules": [], "rules+semantic (default)": []}
+    variants = {"rules": [], "rules+semantic": [], "rules+semantic+TR classifier": []}
     use_transformer = bool(os.getenv("DLPILOT_INJECTION_MODEL"))
     if use_transformer:
         variants["transformer only"] = []
@@ -323,7 +325,10 @@ def eval_injection(items) -> dict:
         rules = any(p.search(view) for _, view in _deobfuscate_views(text) for _, p in INJECTION_PATTERNS)
         matched, _ = _rule_and_semantic(text, 0.72)
         variants["rules"].append((rules, label))
-        variants["rules+semantic (default)"].append((bool(matched), label))
+        variants["rules+semantic"].append((bool(matched), label))
+        with patch.dict(os.environ):  # this row is scored without the optional transformer vote
+            os.environ.pop("DLPILOT_INJECTION_MODEL", None)
+            variants["rules+semantic+TR classifier"].append((analyze_prompt_injection(text).detected, label))
         if use_transformer:
             score = transformer_injection_score(text) or 0.0
             variants["transformer only"].append((score >= threshold, label))

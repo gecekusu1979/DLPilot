@@ -391,6 +391,17 @@ Paket: `manifest.xml` (adresler `--url` ile doldurulur ve doğrulanır), `launch
 
 **Mevzuat parçaları.** SPK-106 (6362 md. 106 bilgi suistimali, 1. fıkra a–d bentleri), SPK-107 (md. 107/1 işlem bazlı, 107/2 bilgi bazlı piyasa dolandırıcılığı) ve TTK-55 (6102 md. 55/1-d üretim ve iş sırlarının ifşası, 55/1-a(3), md. 62/1-a ceza) özetleri 2026-12-08'de mevzuat.gov.tr'deki kanun metinlerinden teyit edildi; kaynak bağlantısı bu metinlerdir. TCK md. 239 teyit edilmedi.
 
+**Türkçe enjeksiyon sınıflandırıcısı (9 Aralık 2026).** Kurallar Türkçe enjeksiyonların yalnız %20'sini yakalıyordu. Yeni sınıflandırıcı (`agents/injection_classifier.py`) `data/external/turkish_prompt_injections/` altındaki açık veri setinin (Apache-2.0) eğitim bölümüyle, DLPilot'un zararsız e-postaları ve gündelik istem örnekleri (`data/injection_hard_negatives.py`) eklenerek eğitilir; test bölümüne yakın kopyalar eğitimden çıkarılır. Eşik, modelin görmediği zararsız metinlerde (980 e-posta/tuzak/zor vaka ve gündelik istemler, 5 katlı çapraz doğrulama) yanlış alarm %1'i geçmeyecek biçimde seçilir. Dış Türkçe test setinde yakalama %20 → %73, yanlış alarm 0/56; 1046 etiketli olayda karar değişmedi. Model ilk kullanımda birkaç saniyede eğitilip `data/injection_clf.joblib` olarak saklanır, veri değişince yeniden eğitilir. Tetiklenince sinyal adı `tr_injection_classifier`, olasılık API'de `detectors.prompt_injection.classifier_score` alanındadır. Kapatmak: `$env:DLPILOT_INJECTION_CLASSIFIER = "0"`. DeBERTa (İngilizce) modeli için Türkçe metinde %1 yanlış alarm altında güvenli eşik bulunamadı (`scripts/calibrate_injection.py`), Türkçe kapı korunur. Ölçüm: `python scripts/evaluate_external.py --injection beratcmn/turkish-prompt-injections --add-dlpilot-benign`.
+
+**Ölçüm raporu (9 Aralık 2026).** Her tespit bileşeninin neyi ne kadar yakaladığı `scripts/build_metrics_report.py` ile ölçülür; sonuç README'deki "Ölçüm raporu" bölümüne ve `reports/olcum_raporu_<tarih>.md` dosyasına yazılır. Her sayı veri grubuyla verilir: **A** bağımsız dış veri (BTX24 test bölümünün daha önce bakılmamış satırları), **B** eğitimde kullanılan setin test bölümü, **C** DLPilot'un kendi sentetik verisi ve elle yazılmış bileşen sondaları (`data/component_probes.py`, ayar ve kontrol yarıları). Ağdan indirilemeyen setler "ölçülemedi" diye yazılır.
+
+```powershell
+python scripts/build_metrics_report.py
+python scripts/build_metrics_report.py --deberta --ner --baseline reports/metrics_2026-12-09_once.json
+```
+
+Bu turda kişi adı (form alanı etiketi, "X Bey/Hanım"), adres ("Sitesi/Apartmanı", blok), metin içindeki Türkçe şifre/anahtar/OTP ve sağlık terimi geçen kampanya cümleleri ayarlandı; ayrıntı ve önce/sonra sayıları README'dedir.
+
 ## 13. Sık karşılaşılan sorunlar
 
 | Belirti | Çözüm |

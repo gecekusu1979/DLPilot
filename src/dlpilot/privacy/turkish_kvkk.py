@@ -5,6 +5,8 @@ import re
 from ..validators import valid_vkn
 from .context import apply_context
 from .finding import Finding
+from .special_categories import _STRONG_CUE, _TOPIC, _has_name
+from .turkish_names import ALL_NAMES, fold_name
 
 
 KVKK6_ENTITY_TYPES = frozenset({"HEALTH_DATA", "BIOMETRIC_DATA", "SENSITIVE_PERSONAL"})
@@ -12,16 +14,24 @@ KVKK6_ENTITY_TYPES = frozenset({"HEALTH_DATA", "BIOMETRIC_DATA", "SENSITIVE_PERS
 _A_WORD = r"(?:[A-ZÇĞİÖŞÜ][\wçğıöşüÇĞİÖŞÜ'’\-]*\.?|\d{1,5}\.?)"
 _A_NAMES = _A_WORD + r"(?:\s+" + _A_WORD + r"){0,3}"
 _A_MAH = _A_NAMES + r"\s+(?:Mahallesi|Mah\.|Mh\.)"
-_A_STREET = _A_NAMES + r"\s+(?:Sokak|Sokağı|Sok\.|Sk\.|Caddesi|Cadde|Cad\.|Cd\.|Bulvarı|Bulvar|Blv\.)"
+_A_STREET = (_A_NAMES + r"\s+(?:Sokak|Sokağı|Sok\.|Sk\.|Caddesi|Cadde|Cad\.|Cd\.|Bulvarı|Bulvar|Blv\.|Bulv\."
+             r"|Apartmanı|Apt\.|Sitesi)")
+# "Test Sitesi, B Blok No: 44": a block between the street part and the number
+_A_BLOCK = r"(?:[,\s]+(?:[A-Z0-9]{1,3}\s+Blok|Blok\s*[A-Z0-9]{1,3}))?"
 _A_NO = r"(?:(?:No|Numara|numara|Nr)\s*[:.]?\s*\d{1,5}[A-Za-z]?(?:\s*/\s*\d{1,4})?|\d{1,5}\s*/\s*\d{1,4})"
-_A_EXTRA = r"(?:(?:Kat|Daire|D\.|Blok|Bina)\s*[:.]?\s*\w{1,4})"
+_A_EXTRA = r"(?:(?:Kat|Daire|D\.|Blok|Bina)\s*[:.]?\s*\w{1,4}|[A-Z0-9]{1,3}\s+Blok)"
+_A_SITE = _A_NAMES + r"\s+(?:Sitesi|Apartmanı|Apt\.)[,\s]+"  # "Huzur Sitesi, Yamaç Mah. ..."
 _A_PLACE = r"(?:[A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,20})"
 _A_TAIL = r"(?:[,\s]+(?:" + _A_NO + "|" + _A_EXTRA + "|" + _A_MAH + "|" + _A_PLACE + r")){0,7}"
 _ADDRESS_FLEX = (
-    r"(?<![\w])(?:" + _A_MAH + r"[,\s]+)?" + _A_STREET +
-    r"(?:[,\s]+" + _A_NO + _A_TAIL + r"|(?<=\.)" + _A_TAIL + r"(?=[,\s]+" + _A_NO + r"))"
+    r"(?<![\w])(?:" + _A_SITE + r")?(?:" + _A_MAH + r"[,\s]+)?" + _A_STREET +
+    r"(?:" + _A_BLOCK + r"[,\s]+" + _A_NO + _A_TAIL + r"|(?<=\.)" + _A_TAIL + r"(?=[,\s]+" + _A_NO + r"))"
     r"|(?<![\w])" + _A_MAH + r"[,\s]+" + _A_STREET + _A_TAIL
 )
+
+# One character of a free-text value tail that never runs into an e-mail address
+# ("Sağlık raporu teslimi ad@x.com adresinden": the address stays its own finding).
+_NO_EMAIL = r"(?:(?![\w.+\-]{0,64}@)[^\n.;])"
 
 _PATTERNS: tuple[tuple[str, str, float, re.Pattern[str]], ...] = (
     (
@@ -30,9 +40,9 @@ _PATTERNS: tuple[tuple[str, str, float, re.Pattern[str]], ...] = (
         0.85,
         re.compile(
             r"\b(?:"
-            r"(?:tanı|teşhis|hastalık|reçete)\s*[:=-]\s*[^\n.;]{2,60}"
+            r"(?:tanı|teşhis|hastalık|reçete)\s*[:=-]\s*" + _NO_EMAIL + r"{2,60}"
             r"|(?:onkoloji|psikiyatri|epikriz|engellilik\s+oranı|kan\s+grubu|ameliyat\s+raporu|sağlık\s+raporu|heyet\s+raporu)"
-            r"(?:\s*(?::|=|-|\b(?:bilgisi|kaydı|sonucu|raporu|bulgusu)\b)?\s*[^\n.;]{0,60})?"
+            r"(?:\s*(?::|=|-|\b(?:bilgisi|kaydı|sonucu|raporu|bulgusu)\b)?\s*" + _NO_EMAIL + r"{0,60})?"
             # Named conditions / treatments, with an optional clinical noun after them
             # ("diyabet teşhisi", "insülin tedavisi", "kemoterapi").
             r"|(?:diyabet|şeker\s+hastalığı|kanser|tümör|lösemi|hipertansiyon|epilepsi|depresyon"
@@ -92,7 +102,59 @@ _PATTERNS: tuple[tuple[str, str, float, re.Pattern[str]], ...] = (
             r"|(?<=Hasta\sAdı:\s)[A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,20}(?:\s+[A-ZÇĞİÖŞÜ][a-zçğıöşüA-ZÇĞİÖŞÜ]{1,25}){1,3}",
         ),
     ),
+    (
+        # "müşteri adı alanında Orkun Şen", "başvuru sahibi Cem olarak": a form field
+        # named in running text, then the capitalised value. Only the value is reported.
+        "TR_PERSON_CONTEXT",
+        "tr-field-person",
+        0.75,
+        re.compile(
+            r"(?<![\wçğıöşü])(?i:ad[ıi]\s+soyad[ıi]|ad\s+soyad|(?:m[üu][şs]teri|hasta|[öo][ğg]renci|veli|[çc]al[ıi][şs]an"
+            r"|personel|sigortal[ıi]|al[ıi]c[ıi]|kullan[ıi]c[ıi])\s+ad[ıi]|yetkili\s+ismi|ba[şs]vuru\s+sahibi)"
+            r"(?:\s+(?i:alan[ıi]n?da|alan[ıi]na|hanesinde|sat[ıi]r[ıi]nda|k[ıi]sm[ıi]nda|b[öo]l[üu]m[üu]nde|i[çc]in|olarak))?"
+            r"(?:\s+(?i:de[ğg]eri|bilgisi))?\s*[:=]?\s+"
+            r"([A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,20}(?:\s+[A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,25}){0,2})(?![\wçğıöşü])",
+        ),
+    ),
+    (
+        # "Halef Bey", "Suna Hanım": a capitalised word before an honorific is a name
+        # even when it is not in the first-name list.
+        "TR_PERSON_CONTEXT",
+        "tr-honorific-person",
+        0.7,
+        # Only the word right before the honorific (not "Sayın" or a sentence-initial word);
+        # a surname before it is found by the name lexicon.
+        re.compile(r"(?<![\wçğıöşüÇĞİÖŞÜ])(?!(?:Sayın|Bay|Bayan|Sevgili|Değerli)\s)([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,20})"
+                   r"\s+(?:Bey|Hanım)(?![a-zçğıöşü])"),
+    ),
 )
+
+
+# A labelled value ("Tanı: ...") or a report keyword is health data whatever the sentence says.
+_HEALTH_LABELLED = re.compile(r"(?:tanı|teşhis|hastalık|reçete)\s*[:=-]|onkoloji|psikiyatri|epikriz|engellilik"
+                              r"|kan\s+grubu|ameliyat\s+raporu|sağlık\s+raporu|heyet\s+raporu", re.I)
+
+
+def _health_topic_only(text: str, match: re.Match) -> bool:
+    """A condition named in a campaign/event/research sentence with no person in it
+    ("Diyabet farkındalık haftası") is a topic, not someone's health data."""
+    if _HEALTH_LABELLED.match(match.group(0)):
+        return False
+    at = match.start()
+    lo, hi = max(0, at - 300), min(len(text), at + 300)  # the sentence, at most 300 characters each way
+    start = max(text.rfind(".", lo, at), text.rfind("\n", lo, at), lo - 1) + 1
+    ends = [i for i in (text.find(".", at, hi), text.find("\n", at, hi)) if i != -1]
+    sentence = text[start:min(ends) if ends else hi]
+    return bool(_TOPIC.search(sentence)) and not _has_name(sentence) and not _STRONG_CUE.search(sentence)
+
+
+def _no_known_name(text: str, match: re.Match) -> bool:
+    """"Başvuru sahibi olarak Ankara şubesi": the field label alone is not enough."""
+    return not any(fold_name(word) in ALL_NAMES for word in match.group(1).split())
+
+
+# rule id -> reject(text, match): matches a rule's regex cannot rule out on its own
+_REJECT = {"kvkk6-health": _health_topic_only, "tr-field-person": _no_known_name}
 
 
 def scan_turkish_kvkk(text: str) -> list[Finding]:
@@ -100,11 +162,18 @@ def scan_turkish_kvkk(text: str) -> list[Finding]:
         return []
     findings: list[Finding] = []
     for entity_type, rule_id, score, pattern in _PATTERNS:
+        group = 1 if pattern.groups else 0  # rules with a group report only the value
+        reject = _REJECT.get(rule_id)
         for match in pattern.finditer(text):
+            if reject and reject(text, match):
+                continue
+            end = match.end(group)
+            while end > match.start(group) and text[end - 1].isspace():
+                end -= 1  # a free-text tail may stop before an e-mail address, after a space
             findings.append(Finding(
                 entity_type=entity_type,
-                start=match.start(),
-                end=match.end(),
+                start=match.start(group),
+                end=end,
                 score=score,
                 source="turkish_kvkk",
                 rule_id=rule_id,
