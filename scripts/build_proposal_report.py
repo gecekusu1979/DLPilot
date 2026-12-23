@@ -196,12 +196,12 @@ def build_report(flow_jpg: Path, evaluation_jpg: Path) -> Path:
 
     add_table(
         doc,
-        ["Ad Soyad", "Öğrenci No", "Telefon", "E-posta"],
+        ["Ad Soyad", "Öğrenci No", "E-posta"],
         [
-            ["Hüseyin Ayhan", "2526006063", "0 530 646 24 42", "ayhan43huseyin@gmail.com"],
-            ["Berkay Kaya", "2526006071", "0 533 509 52 00", "berkyky@gmail.com"],
+            ["Hüseyin Ayhan", "2526006063", "ayhan43huseyin@gmail.com"],
+            ["Berkay Kaya", "2526006071", "berkyky@gmail.com"],
         ],
-        widths=[3.3, 3.0, 4.1, 6.8],
+        widths=[4.6, 4.2, 8.4],
         font_size=8.7,
     )
 

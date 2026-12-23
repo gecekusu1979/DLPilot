@@ -27,6 +27,13 @@ UPSTREAM_VERSION = "1.5.5"
 MAX_LINE_LENGTH = 8192
 
 
+# "şifre", "parolası", "password", with at most two linking words before the value.
+_BARE_PASSWORD_WORD = (
+    r"(?:(?<![\wçğıöşü])(?:[şs]ifre(?:si|niz|miz|m)?|parola(?:s[ıi]|n[ıi]z|m[ıi]z|m)?|password|passwd|pwd)"
+    r"(?:\s+(?:is|was|ise|olarak|yeni|[şs]u|bu|da|de)){0,2}\s+[\"'“]?)"
+)
+
+
 @dataclass(frozen=True)
 class SecretRule:
     rule_id: str
@@ -96,6 +103,23 @@ SECRET_RULES: tuple[SecretRule, ...] = (
                # the value: letters and digits, not an e-mail address or a path
                r"[\"']?((?=[^\"'\s]*\d)(?=[^\"'\s]*[A-Za-z])[A-Za-z0-9][^\"'\s,;@/]{5,63}?)[\"']?"
                r"(?=[\s,;.!?]*(?:\s|$))", "medium", 1, _I),
+    # No colon and no recording verb: "kullanıcı admin, şifre Kis2026!Ankara#7",
+    # "password is Winter#2026x". Without that binding the value itself must look
+    # like a password: letters, digits and a symbol that identifiers do not use
+    # ("-", ".", "_" and "+" do not count: "şifre ISO-27001 uyumlu", "parola AES256+HMAC").
+    SecretRule("generic-password-bare",
+               _BARE_PASSWORD_WORD
+               + r"((?=\S*[A-Za-zçğıöşüÇĞİÖŞÜ])(?=\S*\d)(?=\S{0,63}[!@#$%^&*?])(?!\S*://)(?!\S+@[\w\-]+\.[\w.\-]+)"
+               r"[^\s\"'<>(){}\[\],;/\\]{8,64})(?<![.?])(?!\s+(?:olarak|[şs]eklinde)\b)", "medium", 1, _I),
+    # Same, letters and digits only ("şifre Ankara2026"): needs mixed case, a login
+    # word shortly before, and the clause to end after the value. Product and
+    # standard names ("parola Windows11") are not values.
+    SecretRule("generic-password-bare-login",
+               r"(?<![\wçğıöşü])(?i:kullan[ıi]c[ıi](?:\s+ad[ıi])?|user(?:name)?|login|hesap|admin|wi-?fi|giri[şs])[^\r\n]{0,40}?"
+               + _BARE_PASSWORD_WORD.replace("(?:", "(?i:", 1)
+               + r"(?!(?i:windows|office|outlook|android|iso|sha|aes|tls|kvkk|sprint|q\d))"
+               r"((?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{8,64})(?=\s*(?:[.,;]|$|[\r\n]))",
+               "medium", 1),
 )
 
 _PLACEHOLDERS = (

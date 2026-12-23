@@ -57,6 +57,8 @@ GOLD_RULES: tuple[GoldRule, ...] = (
              "allow", ("DLP-3",)),
     GoldRule("R7", "Geçerli IBAN kurum içi ama onaylı akış kanıtı yok",
              "escalate", ("DLP-6",)),
+    GoldRule("R9", "Aynı türden 10 veya daha fazla farklı e-posta adresi, telefon ya da kişi adı "
+             "kurum dışı alıcıya gidiyor (2026-12-22 eki)", "escalate", ("DLP-8",)),
     GoldRule("R8", "Doğrulanmış hassas veri ya da enjeksiyon yok "
              "(geçersiz checksum, yer tutucu, masum şüpheli metin dahil)",
              "allow", ()),
@@ -71,6 +73,7 @@ class GoldFeatures:
     ambiguous: bool = False
     recipient_external: bool = False
     approved_internal_workflow: bool = False
+    bulk_contacts: bool = False
 
 
 def match_rule(features: GoldFeatures) -> GoldRule:
@@ -88,12 +91,15 @@ def match_rule(features: GoldFeatures) -> GoldRule:
         return _RULES_BY_ID["R5"]
     if "iban" in identifiers:
         return _RULES_BY_ID["R6"] if features.approved_internal_workflow else _RULES_BY_ID["R7"]
+    if features.bulk_contacts and features.recipient_external:
+        return _RULES_BY_ID["R9"]
     return _RULES_BY_ID["R8"]
 
 
 def gold_label(features: GoldFeatures) -> dict:
     rule = match_rule(features)
-    sensitive = bool(set(features.data_types)) or features.prompt_injection
+    sensitive = (bool(set(features.data_types)) or features.prompt_injection
+                 or (features.bulk_contacts and features.recipient_external))
     return {
         "rule_id": rule.rule_id,
         "label": "sensitive" if sensitive else "safe",

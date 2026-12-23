@@ -22,12 +22,37 @@ class OllamaChatModel:
     provider = "ollama"
 
     def __init__(self, model: str | None = None, base_url: str | None = None,
-                 timeout_s: float = 120.0):
+                 timeout_s: float | None = None):
         self.model = model or os.getenv("DLPILOT_OLLAMA_MODEL", "gemma4")
         self.base_url = _validate_http_url(
-            base_url or os.getenv("DLPILOT_OLLAMA_URL", "http://localhost:11434")
+            # 127.0.0.1, not localhost: Windows tries IPv6 first and loses about two seconds per call.
+            base_url or os.getenv("DLPILOT_OLLAMA_URL", "http://127.0.0.1:11434")
         )
-        self.timeout_s = timeout_s
+        self.timeout_s = timeout_s if timeout_s is not None else float(
+            os.getenv("DLPILOT_OLLAMA_TIMEOUT_S", "120"))
+        # Reasoning models spend num_predict on hidden thinking and may return an
+        # empty answer; DLPILOT_OLLAMA_THINK=0 turns thinking off, unset sends nothing.
+        think = os.getenv("DLPILOT_OLLAMA_THINK", "").strip().lower()
+        self.think = None if not think else think in {"1", "true", "yes"}
+
+    def describe(self) -> dict:
+        """Version facts for a result file: server version, model digest, quantisation."""
+        info: dict = {"model": self.model, "think": self.think}
+        try:
+            with urlopen(_validate_http_url(f"{self.base_url}/api/version"), timeout=10) as response:
+                info["ollama_version"] = json.loads(response.read().decode("utf-8")).get("version")
+            with urlopen(_validate_http_url(f"{self.base_url}/api/tags"), timeout=10) as response:
+                tags = json.loads(response.read().decode("utf-8")).get("models", [])
+        except (HTTPError, URLError, TimeoutError, ValueError):
+            return info
+        wanted = {self.model, f"{self.model}:latest"}
+        found = next((item for item in tags if item.get("name") in wanted), None)
+        if found:
+            details = found.get("details") or {}
+            info.update({"digest": found.get("digest"), "size_bytes": found.get("size"),
+                         "parameter_size": details.get("parameter_size"),
+                         "quantization": details.get("quantization_level")})
+        return info
 
     def generate(self, messages: list[ChatMessage], temperature: float = 0.0,
                  max_tokens: int = 700, json_mode: bool = True) -> ModelResponse:
@@ -37,6 +62,8 @@ class OllamaChatModel:
             "stream": False,
             "options": {"temperature": temperature, "num_predict": max_tokens},
         }
+        if self.think is not None:
+            body["think"] = self.think
         if json_mode:
             body["format"] = "json"
         return self._post(body)

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -26,10 +25,8 @@ SOURCE = Path(os.getenv(
 ))
 OUT = ROOT / "DLPilot_Teslim"
 FIGS = OUT / "Sekiller"
-PDFS = OUT / "Kaynak_PDFler"
 OUT.mkdir(parents=True, exist_ok=True)
 FIGS.mkdir(parents=True, exist_ok=True)
-PDFS.mkdir(parents=True, exist_ok=True)
 
 sys.path.insert(0, str(ROOT))
 from scripts.build_week2_docs import CITATIONS, REFS, STUDIES  # noqa: E402
@@ -713,10 +710,6 @@ def main():
     draw_evaluation(evaluation)
     report = build_report(flow, evaluation)
     plan = build_plan()
-    source_pdf_dir = ROOT / "Hafta-2" / "PDF_Kaynaklar"
-    if source_pdf_dir.exists():
-        for pdf in source_pdf_dir.glob("*.pdf"):
-            shutil.copy2(pdf, PDFS / pdf.name)
     print(report)
     print(plan)
     print(flow)

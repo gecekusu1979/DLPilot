@@ -172,6 +172,7 @@ class AuditLogger:
             "error_code": result.error_code,
             "llm_bypassed": result.llm_bypassed,
             "bulk_count": result.risk.bulk_count,
+            "contact_count": result.risk.contact_count,
         }
         if result.applied_custom_rule_ids:
             record["custom_policy_rule_ids"] = list(result.applied_custom_rule_ids)

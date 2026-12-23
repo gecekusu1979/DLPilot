@@ -123,6 +123,11 @@ def evaluate_signal_policy(risk_types, pii_types, recipient_external: bool, role
             "quarantine" if recipient_external else "escalate",
             "İletide eşiği aşan sayıda farklı kimlik/hesap/kart değeri var (toplu kişisel veri); "
             "analist onayı gerekiyor.", ("DLP-8", "KVKK-12")))
+    elif bulk_level == "contacts" and recipient_external:
+        out.append(RolePolicyDecision(
+            "escalate", "İletide eşiği aşan sayıda farklı e-posta adresi, telefon ya da kişi adı var ve "
+            "kurum dışına gidiyor (müşteri listesi olabilir); analist incelemesi gerekiyor.",
+            ("DLP-8", "KVKK-8")))
     if "employee" in pii_types:
         if recipient_external:
             out.append(RolePolicyDecision(

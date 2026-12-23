@@ -48,7 +48,10 @@ if (-not $SkipLLM) {
     Write-Host "5) Canlı LLM koşuları (Ollama: $OllamaModel)" -ForegroundColor Cyan
     $env:DLPILOT_MODEL_PROVIDER = "ollama"
     $env:DLPILOT_OLLAMA_MODEL = $OllamaModel
-    & $py scripts/evaluate_week5.py --provider ollama --ablations --hard-cases --pressure --seeds 42,101,2026
+    # Gemma 4 düşünme modunda boş yanıt verebiliyor; 22 Aralık 2026 ölçümü de bu ayarla yapıldı.
+    if (-not $env:DLPILOT_OLLAMA_THINK) { $env:DLPILOT_OLLAMA_THINK = "0" }
+    & $py scripts/evaluate_week5.py --provider ollama --ablations --hard-cases --pressure --seeds 42,101,2026 `
+        --privacy-paradox --privacy-providers ollama --cache "$env:TEMP\dlpilot-ollama-cache.jsonl"
     & $py scripts/generate_eval_report.py
 
     Write-Host "6) LLM kararı ile insan etiketleri arasındaki uyum" -ForegroundColor Cyan

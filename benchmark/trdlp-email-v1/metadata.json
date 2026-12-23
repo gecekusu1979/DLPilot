@@ -51,9 +51,9 @@
     "review_note": "data/label_review/ETIKET_NOTU.md"
   },
   "sha256": {
-    "DATA_CARD.md": "0f67c14077d03066c6199a79149c703d2369a884da27a3ce29fd1fdf0c6af7e8",
+    "DATA_CARD.md": "f83f15b6b6f651acf71668c8616885402e1550cf29370495849b3f0843811654",
     "hard.jsonl": "1d020f1e0db024fdd85db5fb6af39fff5ddb22974a1b50cf2230b3d16621435e",
-    "LEADERBOARD.md": "e3e4b0397f006e4959646e44b2f03ffa45c2b6866562e7559b14de04768af337",
+    "LEADERBOARD.md": "b6dedfc41f0ff97c0c28447d5f979c20b49965947b1fe490f536f15420ac3766",
     "policies.jsonl": "380e427ef66d664997523777041398028524c6549cddc0e3a386966d534e621f",
     "test.jsonl": "edf27ea9b11931f4d6d86b3cb55a84681c1b3904af3ca9e5adda0ace6032f904",
     "train.jsonl": "5ba00f9206eb6c10d53a8e630933dc295a2f80d293df935abf13992c170b5317"

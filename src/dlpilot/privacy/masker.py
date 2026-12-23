@@ -6,6 +6,7 @@ import re
 import threading
 import warnings
 
+from ..baselines.regex_dlp import joins_phone_numbers
 from ..validators import luhn_ok, valid_iban_tr, valid_tckn
 from .finding import EntityFinding, Finding
 from .turkish_suffix import SUFFIX_RE, harmonize_suffix
@@ -350,6 +351,8 @@ class PresidioMasker:
                     continue
                 start, end = span
             elif result.entity_type == "PHONE_NUMBER" and not _tr_phone_ok(text, start, end):
+                continue
+            elif result.entity_type in ("TCKN", "CREDIT_CARD") and joins_phone_numbers(text, start, end):
                 continue
             findings.append(Finding(
                 entity_type=result.entity_type,

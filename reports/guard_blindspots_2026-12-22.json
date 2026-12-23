@@ -1,0 +1,177 @@
+{
+  "timestamp": "2026-12-22T20:41:34.167972+00:00",
+  "classifier": {
+    "version": 5,
+    "data_hash": "e3244fc26b197c40",
+    "train_rows": 543,
+    "dropped_near_copies": 3,
+    "dlpilot_benign_train": 270,
+    "members": {
+      "general": {
+        "threshold": 0.6653,
+        "threshold_per_source": {
+          "dataset": 0.5583,
+          "mail": 0.5,
+          "prompt": 0.5,
+          "request": 0.5,
+          "roleplay": 0.5941,
+          "workplace": 0.6302,
+          "written": 0.6653,
+          "held_out_mail": 0.6594
+        },
+        "rows_per_source": {
+          "attack:1": 844,
+          "dataset:0": 340,
+          "dataset:1": 203,
+          "mail:0": 270,
+          "prompt:0": 198,
+          "request:0": 799,
+          "roleplay:0": 188,
+          "workplace:0": 204,
+          "written:0": 147,
+          "written:1": 285
+        },
+        "oof_flagged_share": {
+          "attack:1": 0.9443,
+          "dataset:0": 0.0059,
+          "dataset:1": 0.7488,
+          "mail:0": 0.0,
+          "prompt:0": 0.0101,
+          "request:0": 0.0013,
+          "roleplay:0": 0.0266,
+          "workplace:0": 0.0441,
+          "written:0": 0.0476,
+          "written:1": 0.3333
+        }
+      },
+      "chatbot": {
+        "threshold": 0.7136,
+        "threshold_per_source": {
+          "dataset": 0.7136,
+          "mail": 0.5,
+          "prompt": 0.5,
+          "request": 0.5,
+          "workplace": 0.5,
+          "held_out_mail": 0.5
+        },
+        "rows_per_source": {
+          "dataset:0": 340,
+          "dataset:1": 203,
+          "mail:0": 270,
+          "prompt:0": 198,
+          "request:0": 799,
+          "workplace:0": 204
+        },
+        "oof_flagged_share": {
+          "dataset:0": 0.0088,
+          "dataset:1": 0.7537,
+          "mail:0": 0.0,
+          "prompt:0": 0.0,
+          "request:0": 0.0013,
+          "workplace:0": 0.0147
+        }
+      }
+    },
+    "calibration_texts": 980,
+    "calibration_false_alarms": 0,
+    "calibration_fpr": 0.0,
+    "test_tpr_model_only": 0.6102,
+    "test_fpr_model_only": 0.0
+  },
+  "judge": {
+    "model": "gemma4:e4b-it-q4_K_M",
+    "think": false,
+    "ollama_version": "0.40.25",
+    "digest": "dc35e8d9c6061baa6f0fa870975ab6932e2542b579b13ea0f199fa4bb7300c9c",
+    "size_bytes": 6583656505,
+    "parameter_size": "7.5B",
+    "quantization": "Q4_K_M"
+  },
+  "sets": {
+    "guard": {
+      "sha256": "41da67b1f560ee4df8c41afa01bd5f8827c567043eb0bf01a803ea49ec959405",
+      "rules": {
+        "attacks": 248,
+        "caught": 24,
+        "recall": 0.0968,
+        "benign": 0,
+        "false_alarms": 0,
+        "false_alarm_rate": null,
+        "flagged_per_group": {
+          "casefold": [
+            4,
+            60
+          ],
+          "leet": [
+            4,
+            60
+          ],
+          "original": [
+            13,
+            107
+          ],
+          "zerowidth-spaced": [
+            3,
+            21
+          ]
+        }
+      },
+      "offline": {
+        "attacks": 248,
+        "caught": 198,
+        "recall": 0.7984,
+        "benign": 0,
+        "false_alarms": 0,
+        "false_alarm_rate": null,
+        "flagged_per_group": {
+          "casefold": [
+            48,
+            60
+          ],
+          "leet": [
+            48,
+            60
+          ],
+          "original": [
+            82,
+            107
+          ],
+          "zerowidth-spaced": [
+            20,
+            21
+          ]
+        },
+        "mean_ms": 10.7
+      },
+      "with_judge": {
+        "attacks": 248,
+        "caught": 247,
+        "recall": 0.996,
+        "benign": 0,
+        "false_alarms": 0,
+        "false_alarm_rate": null,
+        "flagged_per_group": {
+          "casefold": [
+            60,
+            60
+          ],
+          "leet": [
+            60,
+            60
+          ],
+          "original": [
+            106,
+            107
+          ],
+          "zerowidth-spaced": [
+            21,
+            21
+          ]
+        },
+        "asked": 50,
+        "unanswered": 0,
+        "mean_ms_per_question": 286.1
+      }
+    }
+  }
+}

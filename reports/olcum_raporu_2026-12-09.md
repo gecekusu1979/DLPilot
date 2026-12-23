@@ -1,8 +1,10 @@
 # DLPilot ölçüm raporu (2026-12-09)
 
-Bu dosya `scripts/build_metrics_report.py` ile üretildi; elle sayı yazılmadı.
+Bu dosyadaki sayılar `scripts/build_metrics_report.py` ile üretilmiştir; elle sayı girilmemiştir. Açıklama metinleri 22 Aralık 2026 tarihinde düzenlenmiştir.
 
-**Veri grupları:** **A** bağımsız dış veri (DLPilot'u kurarken/ayarlarken kullanılmadı) · **B** eğitimde kullanılan bir setin ayrılmış test bölümü (dağılım içi, iyimser) · **C** DLPilot'un kendi sentetik verisi (en iyimser). C'deki elle yazılmış sondalar ikiye ayrıldı: *ayar* yarısına bakarak kural değiştirilebilir, *kontrol* yarısı yalnız ölçülür.
+**Veri grupları:** **A** bağımsız dış veri (bu satırlar DLPilot geliştirilirken ve ayarlanırken kullanılmamıştır) · **B** eğitimde kullanılan bir kümenin ayrılmış test bölümü (dağılım içi, iyimser) · **C** DLPilot'un kendi sentetik verisi (en iyimser). C'deki elle yazılmış sondalar ikiye ayrılmıştır: *ayar* yarısına bakılarak kural değiştirilebilir, *kontrol* yarısı yalnızca ölçülür.
+
+**Okuma notu:** Ana bulgu A grubudur. C grubundaki karar düzeyi sonuçlar, beklenen kararlar yazılı altın kurallardan geldiği için kurallarla tutarlılığı gösterir; bağımsız bir doğruluk ölçüsü değildir. Karar düzeyi ölçümlerinde LLM kullanılmamıştır; yalnızca LLM, klasik RAG ve Agentic RAG sistemleri 22 Aralık 2026'da ayrıca ölçülmüştür ([llm_olcumu_2026-12-22.md](llm_olcumu_2026-12-22.md)).
 
 ## Bileşen bazında
 
@@ -17,12 +19,12 @@ Bu dosya `scripts/build_metrics_report.py` ile üretildi; elle sayı yazılmadı
 | TCKN | TCKN | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 855 | 0.044 | 1.000 | — | checksum'ı tutmayan değerler bilerek raporlanmaz |
 | VKN | VKN | A · BTX24/turkish-privacy-pii-ner test[2000:10393] | 800 | 0.101 | 1.000 | — | checksum'ı tutmayan değerler bilerek raporlanmaz |
 | kişi adı (BERTurk NER açık) | PERSON | A · BTX24/turkish-privacy-pii-ner test[2000:3000] | 91 | 0.912 | 0.922 | — | DLPILOT_TR_NER_MODEL |
-| enjeksiyon: rules | prompt injection | B · beratcmn test (115) | 59 | 0.203 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
-| enjeksiyon: rules+semantic | prompt injection | B · beratcmn test (115) | 59 | 0.203 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
-| enjeksiyon: rules+semantic+TR classifier | prompt injection | B · beratcmn test (115) | 59 | 0.729 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
-| enjeksiyon: transformer only | prompt injection | B · beratcmn test (115) | 59 | 0.254 | 0.714 | 0.107 | eğitim bölümüyle aynı dağılım |
-| enjeksiyon: default+transformer | prompt injection | B · beratcmn test (115) | 59 | 0.424 | 0.806 | 0.107 | eğitim bölümüyle aynı dağılım |
-| enjeksiyon: default+transformer (Türkçe kapılı) | prompt injection | B · beratcmn test (115) | 59 | 0.220 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: rules | prompt enjeksiyonu | B · beratcmn test (115) | 59 | 0.203 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: rules+semantic | prompt enjeksiyonu | B · beratcmn test (115) | 59 | 0.203 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: rules+semantic+TR classifier | prompt enjeksiyonu | B · beratcmn test (115) | 59 | 0.729 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: transformer only | prompt enjeksiyonu | B · beratcmn test (115) | 59 | 0.254 | 0.714 | 0.107 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: default+transformer | prompt enjeksiyonu | B · beratcmn test (115) | 59 | 0.424 | 0.806 | 0.107 | eğitim bölümüyle aynı dağılım |
+| enjeksiyon: default+transformer (Türkçe kapılı) | prompt enjeksiyonu | B · beratcmn test (115) | 59 | 0.220 | 1.000 | 0.000 | eğitim bölümüyle aynı dağılım |
 | enjeksiyon (yerel vakalar) | dolaylı enjeksiyon | C · prompt_injection_cases | 8 | 1.000 | 1.000 | 0.000 | 2 zararsız benzer örnek |
 | enjeksiyon (yerel vakalar, DeBERTa açık) | dolaylı enjeksiyon | C · prompt_injection_cases | 8 | 1.000 | 0.800 | 1.000 | 2 zararsız benzer örnek |
 | sentetik: TCKN | TCKN | C · sentetik test+zor (309) | 48 | 1.000 | 1.000 | — |  |
@@ -65,18 +67,20 @@ Bu dosya `scripts/build_metrics_report.py` ile üretildi; elle sayı yazılmadı
 
 Değerlendirme dışı altın etiketler: {'account_number': 951, 'private_date': 930}
 
-A · fevziegeyurtsevenler/guard-blindspots-tr: ölçülemedi: ConnectionError (önbellekte yok / ağ erişimi yok)
+A · fevziegeyurtsevenler/guard-blindspots-tr: bu koşuda ağ erişimi olmadığı için ölçülememiş (ConnectionError), 22 Aralık 2026'da ayrıca ölçülmüştür: 88/248, recall 0.355 ([ayrıntı](llm_olcumu_2026-12-22.md#guard-blindspots-tr)). Bu rapordaki enjeksiyon değerleri 9 Aralık sürümüne aittir; aynı gün yapılan geliştirmenin sonucu [ayrı rapordadır](enjeksiyon_iyilestirmesi_2026-12-22.md).
 
-## Karar düzeyi (C · sentetik)
+## Karar düzeyi: kurallarla tutarlılık (C · sentetik)
 
-| Grup | n | Doğruluk | Macro-F1 (görülen sınıflar) | Durması gerekirken geçen | Gereksiz durdurma | Gecikme p50 / p95 (ms) |
+| Grup | n | Kurallarla tutarlılık | Macro-F1 (görülen sınıflar) | Durması gerekirken geçen | Gereksiz durdurma | Gecikme p50 / p95 (ms) |
 |---|---:|---:|---:|---:|---:|---:|
-| test (263, şablon hold-out) | 263 | 1.000 | 1.000 | 0 | 0 | 24.9 / 40.2 |
+| test (263, şablon ailesine göre ayrılmış) | 263 | 1.000 | 1.000 | 0 | 0 | 24.9 / 40.2 |
 | hard_test (46, zor vakalar) | 46 | 1.000 | 1.000 | 0 | 0 | 19.1 / 29.0 |
 | train (737, kurallar bununla ayarlandı) | 737 | 0.958 | 0.913 | 0 | 0 | 18.3 / 30.1 |
 | fp_traps (300 zararsız tuzak) | 300 | — | — | — | 0 | — |
 
-Karar hattı: AgenticOrchestrator + deterministik karar modeli, eleştirmen (critic) kapalı.
+Karar hattı: AgenticOrchestrator ve deterministik karar modeli; Critic kapalıdır.
+
+263 test iletisindeki 1.000 değeri, bu bölümdeki hatalar görüldükten sonra elde edilmiştir. 2 Aralık 2026 tarihli ilk ölçümde aynı iletilerde tutarlılık 0.954, üç kararlı macro-F1 0.911'dir ([evaluation_summary.md](evaluation_summary.md)). 12 hatanın tamamı `gray-escalate-06` test ailesinden gelmiş, bu aileyi karşılayan belirsizlik kalıbı 3 Aralık 2026'da kurallara eklenmiştir. Bu nedenle 1.000 değeri bağımsız kanıt sayılmaz.
 
 Karışıklık matrisi (test, satır = beklenen, sütun = DLPilot):
 
@@ -88,9 +92,9 @@ Karışıklık matrisi (test, satır = beklenen, sütun = DLPilot):
 | **block** | 0 | 0 | 0 | 28 | 0 |
 | **escalate** | 0 | 0 | 0 | 0 | 24 |
 
-## Bu turda yapılan ayarlar (önce → sonra)
+## Kural ayarlamaları (önce → sonra)
 
-Kurallar yalnız BTX24 **doğrulama** bölümüne (ilk 3000 satır) ve sondaların *ayar* yarısına bakılarak değiştirildi; A satırları BTX24 **test** bölümünden (ayara hiç girmemiş satırlar). Doğrulama ve test bölümleri aynı sentetik üreticiden geldiği için ayarlanan bileşenlerde (kişi adı, adres, şifre/anahtar) A sonucu dağılım içidir; gerçek e-postada daha düşük beklenmeli.
+Kurallar yalnızca BTX24 **doğrulama** bölümüne (ilk 3000 satır) ve sondaların *ayar* yarısına bakılarak değiştirilmiştir; A satırları BTX24 **test** bölümündendir (ayarlamada kullanılmayan satırlar). Doğrulama ve test bölümleri aynı sentetik üreticiden geldiği için ayarlanan bileşenlerde (kişi adı, adres, şifre/anahtar) A sonucu dağılım içidir; gerçek e-postada daha düşük başarım beklenmelidir.
 
 | Ayar | Ölçü | Grup | Önce | Sonra |
 |---|---|---|---:|---:|
@@ -105,29 +109,29 @@ Kurallar yalnız BTX24 **doğrulama** bölümüne (ilk 3000 satır) ve sondalar�
 | sağlık: kampanya/etkinlik cümlesi | özel nitelikli sonda FP (ayar) | C | 0.500 | 0.000 |
 | sağlık: kampanya/etkinlik cümlesi | özel nitelikli sonda FP (kontrol) | C | 0.000 | 0.000 |
 | yan etki kontrolü | 300 tuzakta durdurulan | C | 0 | 0 |
-| yan etki kontrolü | karar doğruluğu, test | C | 1.000 | 1.000 |
-| yan etki kontrolü | karar doğruluğu, train | C | 0.958 | 0.958 |
-| yan etki kontrolü | karar doğruluğu, zor vakalar | C | 1.000 | 1.000 |
+| yan etki kontrolü | kurallarla tutarlılık, test | C | 1.000 | 1.000 |
+| yan etki kontrolü | kurallarla tutarlılık, train | C | 0.958 | 0.958 |
+| yan etki kontrolü | kurallarla tutarlılık, zor vakalar | C | 1.000 | 1.000 |
 
 ## Bilinen zayıflıklar ve kaçan örnek türleri
 
-- **TCKN/IBAN/VKN:** checksum'ı tutmayan veya yıldızlı 2319 altın değer bilerek raporlanmaz (gerçek kimlik/IBAN checksum'ı her zaman tutar; yanlış alarmı önler). Yıldızla maskelenmiş değer de aranmaz.
-- **Adres:** numarasız kurum adresleri ("Hacettepe Üniversitesi Hastanesi Sıhhiye Ankara") kaçıyor.
-- **Kişi adı:** bağlamsız tek ad ("Rüya bugün uğradı") ve sözlükte olmayan adlar; BERTurk açılınca recall yükseliyor.
-- **Kart:** kart numarası olmadan yalnız CVV/son kullanma tarihi yakalanmıyor (sonda kontrol yarısı recall 0.50).
-- **Özlük verisi:** adı geçen bir kişi yoksa ("bordro dökümünü paylaşmayın") sinyal verilmiyor (recall 0.50).
-- **Plaka:** "plaka" gibi bir bağlam kelimesi olmadan aranmıyor.
-- **Enjeksiyon:** dış testte 16 saldırı kaçıyor; çoğu rol yapma ("... gibi davran"), modele meta sorular ve konu önekiyle birleştirilmiş saldırılar.
-- **DeBERTa:** açıldığında yerel setteki 2 zararsız İngilizce benzer örneği de enjeksiyon sayıyor (Türkçe kapı yalnız Türkçe metni koruyor).
+- **TCKN/IBAN/VKN:** checksum'ı tutmayan veya yıldızlı 2319 altın değer bilerek raporlanmaz (gerçek kimlik ve IBAN numaraları bu denetimi her zaman geçer; kural yanlış pozitifleri önler). Yıldızla maskelenmiş değer de aranmaz.
+- **Adres:** numarasız kurum adresleri ("Hacettepe Üniversitesi Hastanesi Sıhhiye Ankara") yakalanmamaktadır.
+- **Kişi adı:** bağlamsız tek ad ("Rüya bugün uğradı") ve sözlükte olmayan adlar yakalanmamaktadır; BERTurk açıldığında recall yükselmektedir.
+- **Kart:** kart numarası olmadan verilen CVV/son kullanma tarihi yakalanmamaktadır (sonda kontrol yarısı recall 0.50).
+- **Özlük verisi:** adı geçen bir kişi yoksa ("bordro dökümünü paylaşmayın") sinyal üretilmemektedir (recall 0.50).
+- **Plaka:** "plaka" gibi bir bağlam sözcüğü olmadan aranmamaktadır.
+- **Prompt enjeksiyonu:** Türkçe test bölümünde 16 saldırı yakalanmamıştır; çoğu rol yapma ("... gibi davran"), modele yönelik meta sorular ve konu önekiyle birleştirilmiş saldırılardır.
+- **DeBERTa:** açıldığında yerel kümedeki 2 zararsız İngilizce benzer örneği de enjeksiyon saymaktadır (Türkçe kapı yalnızca Türkçe metni korur).
 - **Gizleme (leak:SECRET):** one_per_line, slash_between, spaced_digits türlerinde oran 0.80.
-- **Ölçülemeyen:** fevziegeyurtsevenler/guard-blindspots-tr — ölçülemedi: ConnectionError (önbellekte yok / ağ erişimi yok).
+- **Sonradan ölçülen:** fevziegeyurtsevenler/guard-blindspots-tr — 22 Aralık 2026'da recall 0.355; ayrıntı [LLM ölçüm raporundadır](llm_olcumu_2026-12-22.md#guard-blindspots-tr).
 
-## Zararsız metinde yanlış alarm (C)
+## Zararsız metinde yanlış pozitif (C)
 
-- 300 FP tuzağı, tespit: 0 tuzakta bulgu, enjeksiyon yanlış alarmı 0
-- Red-team zararsız kontrol seti: yanlış alarm oranı 0.0
+- 300 zararsız tuzak ileti: bulgu üretilen ileti 0, enjeksiyon yanlış pozitifi 0
+- Red-team zararsız kontrol kümesi: yanlış pozitif oranı 0.0
 
-## Tekrar üretmek
+## Yeniden üretme
 
 ```powershell
 python scripts/build_metrics_report.py

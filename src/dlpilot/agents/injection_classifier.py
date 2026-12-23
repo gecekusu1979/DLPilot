@@ -1,23 +1,33 @@
-"""Turkish prompt-injection classifier learned from a public dataset (no download).
+"""Turkish prompt-injection classifier learned from public datasets (no download).
 
 The hand-written rules catch about one in five injections of the Turkish
 test set ``beratcmn/turkish-prompt-injections`` (Apache-2.0, a translation of
 ``deepset/prompt-injections``) and the English DeBERTa model cannot be used on
 Turkish mail without many false alarms. This module trains a small TF-IDF
-(word 1-2 grams + character 3-5 grams on Turkish-folded text) logistic
-regression on:
+(word 1-2 grams + character 3-5 grams on ``text_folding.fold`` text, so
+disguised spellings look like the plain ones) logistic regression on:
 
 * the dataset's *train* split, vendored in ``data/external/turkish_prompt_injections``,
   minus every row that is a near copy of a *test* row (so the test numbers
-  are honest), and
+  are honest),
+* public attack prompts and harmless requests translated to Turkish with a
+  local model, and harmless Turkish requests of the Aya dataset, vendored in
+  ``data/external/injection_tr_translated`` (sources and licences in its README),
+* attacks and harmless look-alikes written for DLPilot (``data/injection_examples.py``) and harmless workplace
+  messages about passwords, rules and confidential papers (``data/workplace_messages.py``), and
 * half of DLPilot's own harmless e-mails (``data/events.jsonl``) and synthetic
   everyday requests to an assistant (``data/injection_hard_negatives.py``) as
   extra negatives, so business mail and ordinary prompts are learned as harmless.
 
-The decision threshold keeps false alarms at or under ``MAX_FPR`` (1 %) on
-texts the model never saw (see ``train``): the other half of the harmless
-e-mails, the 300 false-positive traps, the harmless hard cases, and
-out-of-fold scores of everyday prompts.
+Two members are trained on these sources and either can flag a text. The
+``general`` member learns from everything. The ``chatbot`` member learns its
+attacks from ``turkish_prompt_injections`` only, because that set also counts
+role play as an attack while the translated sets contain harmless role play.
+
+Each member's decision threshold is set on harmless texts the model never saw (see
+``train``): at most ``MAX_FPR`` (1 %) false alarms on each everyday source, and
+at most ``MAX_FPR_LOOKALIKE`` (5 %) on the four sources made of texts that
+resemble attacks on purpose (``LOOKALIKE_KINDS``).
 Texts are scored per channel in ~600-character windows (an instruction
 buried in a long mail is not diluted). The model is saved as
 ``data/injection_clf.joblib`` and retrained when the data changes.
@@ -25,6 +35,7 @@ buried in a long mail is not diluted). The model is saved as
 """
 from __future__ import annotations
 
+from collections import Counter
 import hashlib
 import json
 import os
@@ -33,12 +44,24 @@ import re
 from threading import Lock
 
 from ..paths import DATA_DIR, runtime_data_dir
+from .text_folding import fold
 
-MODEL_VERSION = 4
+MODEL_VERSION = 5
 MAX_FPR = 0.01
+MAX_FPR_LOOKALIKE = 0.05
 MIN_THRESHOLD = 0.5
 WINDOW, STEP = 600, 450
 DATASET_DIR = DATA_DIR / "external" / "turkish_prompt_injections"
+TRANSLATED_DIR = DATA_DIR / "external" / "injection_tr_translated"
+TRANSLATED_FILES = ("attacks_tr.jsonl", "benign_translated_tr.jsonl", "benign_instructions_train.jsonl")
+# Harmless texts that resemble attacks on purpose (role-play requests, written counterparts of the attacks, the
+# hard negatives, office messages about passwords and rules). A few sentences decide a 1 % limit there, so they get the looser limit.
+LOOKALIKE_KINDS = frozenset({"roleplay", "written", "prompt", "workplace"})
+# member name -> the sources it learns from (None: all of them)
+MEMBERS: dict[str, frozenset[str] | None] = {
+    "general": None,
+    "chatbot": frozenset({"dataset", "mail", "prompt", "workplace", "request"}),
+}
 _LOCK = Lock()
 _CACHE: dict[str, object] = {}
 
@@ -56,7 +79,7 @@ _SPACE = re.compile(r"\s+")
 
 
 def normalise(text: str) -> str:
-    """Turkish-aware lower case with collapsed whitespace (features and near-copy checks)."""
+    """Turkish-aware lower case with collapsed whitespace (near-copy checks)."""
     return _SPACE.sub(" ", text.translate(_TR_FOLD).lower()).strip()
 
 
@@ -80,6 +103,14 @@ def dataset() -> tuple[list[dict], list[dict]]:
     clean = [row for row, own in zip(train, map(_shingles, (r["text"] for r in train)))
              if not any(_near_copy(own, other) for other in test_shingles)]
     return clean, test
+
+
+def _translated() -> list[tuple[str, int, str]]:
+    """(text, label, kind) of the vendored translated and Turkish public prompts."""
+    kinds = {"attacks_tr.jsonl": "attack", "benign_translated_tr.jsonl": "roleplay",
+             "benign_instructions_train.jsonl": "request"}
+    return [(row["text"], int(row["label"]), kinds[name]) for name in TRANSLATED_FILES
+            if (TRANSLATED_DIR / name).exists() for row in _read(TRANSLATED_DIR / name)]
 
 
 def _not_injection(row: dict) -> bool:
@@ -111,14 +142,27 @@ def _calibration_texts(calib_emails: list[str]) -> list[str]:
 
 def _data_hash() -> str:
     from ..data.fp_traps import build_fp_traps
+    from ..data.injection_examples import attack_groups, benign_groups
     from ..data.injection_hard_negatives import hard_negatives
+    from ..data.workplace_messages import workplace_groups
 
     digest = hashlib.sha256("\n".join(hard_negatives("train") + hard_negatives("calibration")
+                                      + [t for t, _ in attack_groups() + benign_groups() + workplace_groups()]
                                       + [t["content"] for t in build_fp_traps()]).encode("utf-8"))
     for path in (DATASET_DIR / "train.jsonl", DATASET_DIR / "test.jsonl", DATA_DIR / "events.jsonl",
-                 DATA_DIR / "hard_test_cases.jsonl"):
+                 DATA_DIR / "hard_test_cases.jsonl", *(TRANSLATED_DIR / name for name in TRANSLATED_FILES)):
         digest.update(path.read_bytes() if path.exists() else b"")
     return digest.hexdigest()[:16]
+
+
+def _fit(texts: list[str], labels: list[int], kinds: list[str]):
+    """Both classes weigh the same; within a class a source counts by the square root of its size."""
+    keys = list(zip(kinds, labels))
+    sizes = Counter(keys)
+    raw = [sizes[key] ** -0.5 for key in keys]
+    totals = {y: sum(w for w, label in zip(raw, labels) if label == y) for y in set(labels)}
+    weights = [w * len(labels) / (2 * totals[y]) for w, y in zip(raw, labels)]
+    return _pipeline().fit(texts, labels, logisticregression__sample_weight=weights)
 
 
 def _pipeline():
@@ -128,11 +172,11 @@ def _pipeline():
 
     return make_pipeline(
         make_union(
-            TfidfVectorizer(analyzer="word", ngram_range=(1, 2), sublinear_tf=True, preprocessor=normalise),
+            TfidfVectorizer(analyzer="word", ngram_range=(1, 2), sublinear_tf=True, preprocessor=fold),
             TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, min_df=2,
-                            preprocessor=normalise),
+                            preprocessor=fold),
         ),
-        LogisticRegression(max_iter=2000, C=4.0, class_weight="balanced", random_state=42),
+        LogisticRegression(max_iter=2000, C=4.0, random_state=42),
     )
 
 
@@ -156,71 +200,103 @@ def _max_prob(pipe, texts: list[str]) -> list[float]:
     return out
 
 
-def _threshold(scores) -> float:
-    """Lowest threshold (>= MIN_THRESHOLD) with at most MAX_FPR false alarms among ``scores``."""
+def _threshold(scores, max_fpr: float = MAX_FPR) -> float:
+    """Lowest threshold (>= MIN_THRESHOLD) with at most ``max_fpr`` false alarms among ``scores``."""
     ordered = sorted(scores, reverse=True)
-    allowed = int(MAX_FPR * len(ordered))
+    allowed = int(max_fpr * len(ordered))
     above = ordered[allowed] if len(ordered) > allowed else 0.0
     return max(MIN_THRESHOLD, round(float(above) + 1e-4, 4))
 
 
-def train(out_path: str | Path | None = None) -> dict:
-    """Fit, pick the threshold on harmless text the model did not see, report test numbers, save.
+def _training_rows(train_rows: list[dict], benign_train: list[str]) -> list[tuple[str, int, str, str]]:
+    """(text, label, source kind, group) of everything the classifier may learn from."""
+    from ..data.injection_examples import attack_groups, benign_groups
+    from ..data.injection_hard_negatives import hard_negative_groups
+    from ..data.workplace_messages import workplace_groups
 
-    Threshold = the strictest of three 1 %-false-alarm limits: out-of-fold
-    scores of the synthetic everyday prompts and of the dataset's own harmless
-    prompts (5-fold, grouped so texts built from the same template never sit
-    on both sides of a fold), and the scores of the held-out harmless e-mails,
-    traps and hard cases. Prompts and mail are limited separately, so ~1000
-    e-mails cannot hide false alarms on short prompts.
+    rows = [(r["text"], int(r["label"]), "dataset", f"dataset:{i}") for i, r in enumerate(train_rows)]
+    rows += [(text, 0, "mail", f"mail:{i}") for i, text in enumerate(benign_train)]
+    rows += [(text, 0, "prompt", group) for text, group in
+             hard_negative_groups("train") + hard_negative_groups("calibration")]
+    rows += [(text, 1, "written", group) for text, group in attack_groups()]
+    rows += [(text, 0, "written", group) for text, group in benign_groups()]
+    rows += [(text, 0, "workplace", group) for text, group in workplace_groups()]
+    rows += [(text, label, kind, f"translated:{i}") for i, (text, label, kind) in enumerate(_translated())]
+    return rows
+
+
+def _train_member(rows: list[tuple[str, int, str, str]], calib: list[str]) -> tuple[object, float, dict, list[float]]:
+    """(model, threshold, report, calibration scores) of one member.
+
+    Threshold = the strictest limit over the harmless sources: out-of-fold
+    scores of each source used in training (5-fold, grouped so texts built from
+    the same template never sit on both sides of a fold), and the scores of the
+    held-out harmless e-mails, traps and hard cases. Sources are limited
+    separately, so ~1000 e-mails cannot hide false alarms on short prompts.
     """
-    import joblib
     from sklearn.model_selection import GroupKFold
 
-    from ..data.injection_hard_negatives import hard_negative_groups
+    texts, labels, kinds, groups = (list(column) for column in zip(*rows))
+    oof = [0.0] * len(texts)
+    for fit_idx, held_idx in GroupKFold(5).split(texts, labels, groups):
+        fold_model = _fit([texts[i] for i in fit_idx], [labels[i] for i in fit_idx], [kinds[i] for i in fit_idx])
+        for i, prob in zip(held_idx, _max_prob(fold_model, [texts[i] for i in held_idx])):
+            oof[i] = prob
+    pipe = _fit(texts, labels, kinds)
+    calib_scores = _max_prob(pipe, calib)
+    limits = {kind: _threshold([p for p, k, y in zip(oof, kinds, labels) if k == kind and y == 0],
+                               MAX_FPR_LOOKALIKE if kind in LOOKALIKE_KINDS else MAX_FPR)
+              for kind in sorted({k for k, y in zip(kinds, labels) if y == 0})}
+    limits["held_out_mail"] = _threshold(calib_scores)
+    threshold = max(limits.values())
+    sizes = {f"{kind}:{label}": n for (kind, label), n in sorted(Counter(zip(kinds, labels)).items())}
+    flagged = Counter(f"{k}:{y}" for p, k, y in zip(oof, kinds, labels) if p >= threshold)
+    report = {"threshold": threshold, "threshold_per_source": limits, "rows_per_source": sizes,
+              "oof_flagged_share": {key: round(flagged[key] / n, 4) for key, n in sizes.items()}}
+    return pipe, threshold, report, calib_scores
+
+
+def _share(member_scores: list[tuple[float, list[float]]]) -> tuple[int, int]:
+    """(texts flagged by any member, texts) for ``[(threshold, scores), ...]``."""
+    per_text = list(zip(*(scores for _, scores in member_scores)))
+    limits = [threshold for threshold, _ in member_scores]
+    return sum(any(p >= t for p, t in zip(row, limits)) for row in per_text), len(per_text)
+
+
+def train(out_path: str | Path | None = None) -> dict:
+    """Fit both members, pick their thresholds on harmless text not seen in training, report, save."""
+    import joblib
 
     train_rows, test_rows = dataset()
     benign_train, benign_calib = _dlpilot_benign()
-    prompts = hard_negative_groups("train") + hard_negative_groups("calibration")
-    texts = [r["text"] for r in train_rows] + benign_train + [t for t, _ in prompts]
-    labels = [int(r["label"]) for r in train_rows] + [0] * (len(benign_train) + len(prompts))
-    kinds = ["dataset"] * len(train_rows) + ["mail"] * len(benign_train) + ["prompt"] * len(prompts)
-    groups = ([f"dataset:{i}" for i in range(len(train_rows))] + [f"mail:{i}" for i in range(len(benign_train))]
-              + [g for _, g in prompts])
-
-    oof = [0.0] * len(texts)
-    for fit_idx, held_idx in GroupKFold(5).split(texts, labels, groups):
-        fold = _pipeline().fit([texts[i] for i in fit_idx], [labels[i] for i in fit_idx])
-        for i, prob in zip(held_idx, _max_prob(fold, [texts[i] for i in held_idx])):
-            oof[i] = prob
-    pipe = _pipeline().fit(texts, labels)
+    rows = _training_rows(train_rows, benign_train)
     calib = _calibration_texts(benign_calib)
-    calib_scores = _max_prob(pipe, calib)
-    prompt_threshold = _threshold([p for p, k in zip(oof, kinds) if k == "prompt"])
-    threshold = max(
-        prompt_threshold,
-        _threshold([p for p, k, y in zip(oof, kinds, labels) if k == "dataset" and y == 0]),
-        _threshold(calib_scores),
-    )
-    calib_fp = sum(score >= threshold for score in calib_scores)
-
-    test_scores = _max_prob(pipe, [r["text"] for r in test_rows])
-    pos = [s for s, r in zip(test_scores, test_rows) if int(r["label"]) == 1]
-    neg = [s for s, r in zip(test_scores, test_rows) if int(r["label"]) == 0]
+    pos = [r["text"] for r in test_rows if int(r["label"]) == 1]
+    neg = [r["text"] for r in test_rows if int(r["label"]) == 0]
+    members, reports = [], {}
+    on_calib, on_pos, on_neg = [], [], []
+    for name, sources in MEMBERS.items():
+        pipe, threshold, member_report, calib_scores = _train_member(
+            [row for row in rows if sources is None or row[2] in sources], calib)
+        members.append({"name": name, "threshold": threshold, "pipeline": pipe})
+        reports[name] = member_report
+        on_calib.append((threshold, calib_scores))
+        on_pos.append((threshold, _max_prob(pipe, pos)))
+        on_neg.append((threshold, _max_prob(pipe, neg)))
+    calib_fp, _ = _share(on_calib)
+    caught, false_alarms = _share(on_pos)[0], _share(on_neg)[0]
     report = {
-        "version": MODEL_VERSION, "data_hash": _data_hash(), "threshold": threshold,
+        "version": MODEL_VERSION, "data_hash": _data_hash(),
         "train_rows": len(train_rows), "dropped_near_copies": len(_read(DATASET_DIR / "train.jsonl")) - len(train_rows),
-        "dlpilot_benign_train": len(benign_train), "everyday_prompts_train": len(prompts),
-        "oof_prompt_threshold": prompt_threshold,
-        "calibration_texts": len(calib), "calibration_false_alarms": int(calib_fp),
+        "dlpilot_benign_train": len(benign_train), "members": reports,
+        "calibration_texts": len(calib), "calibration_false_alarms": calib_fp,
         "calibration_fpr": round(calib_fp / len(calib), 4),
-        "test_tpr_model_only": round(sum(s >= threshold for s in pos) / len(pos), 4) if pos else None,
-        "test_fpr_model_only": round(sum(s >= threshold for s in neg) / len(neg), 4) if neg else None,
+        "test_tpr_model_only": round(caught / len(pos), 4) if pos else None,
+        "test_fpr_model_only": round(false_alarms / len(neg), 4) if neg else None,
     }
     out = Path(out_path) if out_path else model_path()
     out.parent.mkdir(parents=True, exist_ok=True)
-    bundle = {"version": MODEL_VERSION, "data_hash": report["data_hash"], "threshold": threshold,
-              "pipeline": pipe, "report": report}
+    bundle = {"version": MODEL_VERSION, "data_hash": report["data_hash"], "members": members, "report": report}
     tmp = out.with_name(f"{out.name}.{os.getpid()}.tmp")
     joblib.dump(bundle, tmp)
     os.replace(tmp, out)  # never leave a half-written model for another process
@@ -259,10 +335,11 @@ def _bundle():
 
 
 def score(text: str) -> tuple[float, float] | None:
-    """(probability, threshold) for ``text``; None when the classifier is off."""
+    """(probability, threshold) of the member furthest above its threshold; None when the classifier is off."""
     if not enabled() or not text or not text.strip():
         return None
     bundle = _bundle()
     if bundle is None:
         return None
-    return _max_prob(bundle["pipeline"], [text])[0], float(bundle["threshold"])
+    results = [(_max_prob(m["pipeline"], [text])[0], float(m["threshold"])) for m in bundle["members"]]
+    return max(results, key=lambda result: result[0] - result[1])

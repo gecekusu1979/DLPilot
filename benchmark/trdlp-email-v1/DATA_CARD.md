@@ -20,15 +20,17 @@ that combines data type, recipient, purpose and policy. This set tests that.
 - Policy corpus: 31 clauses (internal DLP-1..n and KVKK articles).
 
 ## Collection
-Fully synthetic. Messages are rendered from hand-written templates in
+Fully synthetic. Messages are rendered from a fixed set of templates in
 Enron-style tone; no Enron text and no real personal data. Identifiers are
 checksum-valid but randomly generated (TCKN mod-11, IBAN mod-97, Luhn).
-Generator: `src/dlpilot/data/generator.py`, seed 42.
+Generator: `src/dlpilot/data/generator.py`, seed 42. The use of AI tools in the
+project is described in the AI-use statement in `README.md`.
 
 ## Labelling
 Each template carries a decision derived from the written gold rules
 (`data/label_review/written_gold_rules.md`, `src/dlpilot/data/gold_rules.py`).
-A sample of test templates was reviewed by the project authors.
+The 26 test templates were labelled jointly by the two project authors; six of
+these labels were revised after DLPilot's decisions had been seen.
 - Review files: review_berkay_kaya.csv, review_huseyin_ayhan.csv
 - Both review files carry the same consensus labels, so Cohen's kappa between them is 1.0 by construction and is not an independent inter-rater measure.
 - Labelling history and revisions: `data/label_review/ETIKET_NOTU.md`
@@ -46,6 +48,9 @@ rate on `hard.jsonl` separately.
 ## Limitations
 - Synthetic: real mail has more noise, threads, attachments and signatures.
 - Template families are finite; a model can overfit the style.
+- Expected decisions come from the project's own written rules, so decision-level
+  scores of a rule-based system show consistency with those rules, not
+  independent accuracy.
 - Legal mapping (KVKK articles) reflects the authors' reading, not legal advice.
 - Address and Art. 6 special-category data are under-represented.
 

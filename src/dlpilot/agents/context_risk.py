@@ -33,10 +33,22 @@ class RiskAssessment:
     injection_classifier_score: float | None = None  # Turkish injection classifier (None = off)
     # Largest number of distinct values of one identifier type (TCKN/IBAN/card).
     bulk_count: int = 0
-    bulk_level: str = ""  # "", "bulk" (>= DLPILOT_BULK_THRESHOLD) or "critical" (>= DLPILOT_BULK_BLOCK)
+    # "", "contacts" (many e-mails/phones/names to an outside recipient),
+    # "bulk" (>= DLPILOT_BULK_THRESHOLD) or "critical" (>= DLPILOT_BULK_BLOCK)
+    bulk_level: str = ""
+    # Largest number of distinct e-mail addresses, phone numbers or person names.
+    contact_count: int = 0
 
 
 BULK_TYPES = ("TCKN", "TR_IBAN", "CREDIT_CARD")
+# Contact data: one value is ordinary business mail (a signature, a Cc line), a
+# list of them sent outside is a customer list. Person findings of every
+# recogniser are one group, so a name found by two of them is not counted twice.
+CONTACT_GROUPS = {
+    "EMAIL_ADDRESS": "email",
+    "PHONE_NUMBER": "phone",
+    "PERSON": "person", "TR_PERSON": "person", "TR_PERSON_CONTEXT": "person",
+}
 
 
 def bulk_thresholds() -> tuple[int, int]:
@@ -45,6 +57,29 @@ def bulk_thresholds() -> tuple[int, int]:
 
     low = env_int("DLPILOT_BULK_THRESHOLD", 10, 2, 1_000_000)
     return low, max(low, env_int("DLPILOT_BULK_BLOCK", 50, 2, 1_000_000))
+
+
+def contact_threshold() -> int:
+    """Distinct contact values in one outgoing message that need an analyst (policy DLP-8)."""
+    from ..paths import env_int
+
+    return env_int("DLPILOT_BULK_CONTACT_THRESHOLD", 10, 2, 1_000_000)
+
+
+def count_contacts(text: str, findings) -> int:
+    """Most distinct e-mail addresses, phone numbers or person names in one message."""
+    groups: dict[str, set[str]] = {}
+    for item in findings:
+        group = CONTACT_GROUPS.get(item.entity_type)
+        if group is None:
+            continue
+        value = text[item.start:item.end]
+        if group == "phone":
+            value = re.sub(r"\D", "", value)[-10:]  # +90 532..., 0532... and 532... are one number
+        else:
+            value = " ".join(value.casefold().split())
+        groups.setdefault(group, set()).add(value)
+    return max((len(values) for values in groups.values()), default=0)
 
 
 def count_distinct(text: str, findings) -> int:
@@ -82,6 +117,10 @@ def assess_risk(event, findings, enabled: bool = True) -> RiskAssessment:
     bulk_count = count_distinct(text, findings)
     bulk_low, bulk_high = bulk_thresholds()
     bulk_level = "critical" if bulk_count >= bulk_high else "bulk" if bulk_count >= bulk_low else ""
+    contact_count = count_contacts(text, findings)
+    bulk_contacts = event.recipient_external and contact_count >= contact_threshold()
+    if bulk_contacts and not bulk_level:
+        bulk_level = "contacts"
     kvkk6 = bool(entity_types & {"HEALTH_DATA", "BIOMETRIC_DATA", "SENSITIVE_PERSONAL"})
     injection_result = analyze_prompt_injection(text)
     injection = injection_result.detected
@@ -102,7 +141,7 @@ def assess_risk(event, findings, enabled: bool = True) -> RiskAssessment:
         factors.append("external_recipient_with_identifier")
     if bulk_level:
         score += 30
-        factors.append("bulk_personal_data")
+        factors.append("bulk_contact_data" if bulk_level == "contacts" else "bulk_personal_data")
     if unscannable:
         score += 25
         factors.append("unscannable_attachment")
@@ -136,7 +175,7 @@ def assess_risk(event, findings, enabled: bool = True) -> RiskAssessment:
     return RiskAssessment(score, risk_tier(score), tuple(factors), injection, ambiguous,
                           injection_result.matched_signals, injection_result.channels, injection_result.score,
                           injection_classifier_score=injection_result.classifier_score,
-                          bulk_count=bulk_count, bulk_level=bulk_level)
+                          bulk_count=bulk_count, bulk_level=bulk_level, contact_count=contact_count)
 
 
 def risk_tier(score: int) -> str:

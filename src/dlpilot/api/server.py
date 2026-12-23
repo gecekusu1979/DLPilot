@@ -405,6 +405,7 @@ def create_app(
                 "injection_signals": list(result.risk.injection_signals),
                 "ambiguous": result.risk.ambiguous,
                 "bulk_count": result.risk.bulk_count,
+                "contact_count": result.risk.contact_count,
             },
             "user_risk": result.user_risk,
             "drip": result.drip,

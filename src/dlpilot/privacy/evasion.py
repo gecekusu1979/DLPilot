@@ -282,6 +282,74 @@ def digit_space_view(text: str) -> View | None:
     return substitute(text, subs, "digit_space")
 
 
+def _fold_word(word: str) -> str:
+    """Lower-case a Turkish number word ("İKİ".lower() keeps a combining dot)."""
+    return word.lower().replace("\u0307", "")
+
+
+# "yüz yirmi üç, dört yüz elli altı ...": an identifier read out in groups.
+_TENS = {
+    "on": 10, "yirmi": 20, "otuz": 30, "kırk": 40, "kirk": 40, "elli": 50, "altmış": 60, "altmis": 60,
+    "yetmiş": 70, "yetmis": 70, "seksen": 80, "doksan": 90,
+}
+_TR_UNITS = {
+    "sıfır": 0, "sifir": 0, "bir": 1, "iki": 2, "üç": 3, "uc": 3, "dört": 4, "dort": 4, "beş": 5, "bes": 5,
+    "altı": 6, "alti": 6, "yedi": 7, "sekiz": 8, "dokuz": 9,
+}
+_GROUP_WORD = "(?:" + "|".join(sorted((*_TENS, *_TR_UNITS, "yüz", "yuz"), key=len, reverse=True)) + ")"
+_GROUP_RUN = re.compile(r"(?<!\w)" + _GROUP_WORD + r"(?:[\s,.;/\-]{1,3}" + _GROUP_WORD + r"(?!\w)){4,}", re.IGNORECASE)
+_GROUP_ONE = re.compile(_GROUP_WORD + r"(?!\w)", re.IGNORECASE)
+
+
+def _number_groups(run: str) -> list[tuple[int, int, str]]:
+    """(start, end, digits) of each number in a run of Turkish number words.
+
+    Words join while they still build one number below a thousand ("dört yüz
+    elli altı"); punctuation, a zero or a word that cannot continue it starts
+    the next one, so "sıfır kırk altı" stays "0" + "46".
+    """
+    out: list[tuple[int, int, str]] = []
+    value, level, start, end = 0, 0, -1, 0  # level: smallest place still filled (3 hundreds, 2 tens, 1 units)
+
+    def flush() -> None:
+        if start >= 0:
+            out.append((start, end, str(value)))
+
+    for match in _GROUP_ONE.finditer(run):
+        word = _fold_word(match.group(0))
+        broken = start >= 0 and bool(run[end:match.start()].strip())
+        if word in ("yüz", "yuz"):
+            if start >= 0 and not broken and level == 1 and 2 <= value <= 9:
+                value, level, end = value * 100, 3, match.end()  # "dört yüz"
+                continue
+            place, amount = 3, 100
+        elif word in _TENS:
+            place, amount = 2, _TENS[word]
+        else:
+            place, amount = 1, _TR_UNITS[word]
+        if start >= 0 and not broken and amount and value and place < level:
+            value, level, end = value + amount, place, match.end()
+            continue
+        flush()
+        value, level, start, end = amount, place, match.start(), match.end()
+    flush()
+    return out
+
+
+def number_groups_view(text: str) -> View | None:
+    subs = []
+    for run in _GROUP_RUN.finditer(text):
+        groups = _number_groups(run.group(0))
+        if all(len(digits) == 1 for *_, digits in groups):
+            continue  # digit by digit: number_words_view
+        cursor = run.start()
+        for start, end, digits in groups:
+            subs.append((cursor, run.start() + start, ""))
+            subs.append((run.start() + start, run.start() + end, digits))
+            cursor = run.start() + end
+    return substitute(text, [s for s in subs if s[0] < s[1]], "number_groups")
+
+
 def number_words_view(text: str) -> View | None:
     subs = []
     for run in _WORD_RUN.finditer(text):
@@ -292,7 +360,7 @@ def number_words_view(text: str) -> View | None:
         for word in words:
             start, end = run.start() + word.start(), run.start() + word.end()
             subs.append((cursor, start, ""))  # separators between digits
-            subs.append((start, end, _WORDS.get(word.group(0).lower(), word.group(0))))
+            subs.append((start, end, _WORDS.get(_fold_word(word.group(0)), word.group(0))))
             cursor = end
     return substitute(text, [s for s in subs if s[0] < s[1]], "number_words")
 
@@ -376,6 +444,11 @@ def view_findings(text: str, deep_scan=None) -> list[Finding]:
     add(normalise_view(text), light_scan, lambda f: True, 0.8)  # homoglyphs are a signal by themselves
     add(squeeze_view(text), light_scan, _strict, 0.8)
     add(number_words_view(text), light_scan, _strict, 0.75)
+    # Numbers read in groups join into long digit runs, and one run in ten passes
+    # the Luhn check: a card is accepted only when the message names a card.
+    names_card = bool(_TYPE_CUE["CREDIT_CARD"].search(text))
+    add(number_groups_view(text), light_scan,
+        lambda f: f.entity_type in ("TCKN", "TR_IBAN") or (f.entity_type == "CREDIT_CARD" and names_card), 0.75)
     add(digit_space_view(text), light_scan, lambda f: f.entity_type == "SECRET" and _strict(f), 0.8)
     if any(ch.isdigit() for ch in text) or "_" in text or "-" in text:
         add(reversed_view(text), light_scan, _reversed_keep(text), 0.6)

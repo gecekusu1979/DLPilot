@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 from time import perf_counter
 import uuid
@@ -22,9 +23,11 @@ import uuid
 from dlpilot.agents.orchestrator import AgenticOrchestrator
 from dlpilot.api.server import DeterministicAPIDraftModel
 from dlpilot.baselines import regex_dlp, semantic_clf, tfidf_svm
-from dlpilot.baselines.llm import ClassicRAGBaseline, LLMOnlyBaseline
+from dlpilot.baselines.llm import (VALID_DECISIONS, ClassicRAGBaseline, LLMOnlyBaseline,
+                                    _strip_json_fence)
 from dlpilot.data.generator import generate
-from dlpilot.data.hard_cases import HARD_GROUPS, generate_hard_cases
+from dlpilot.data.hard_cases import (ADDED_GROUPS, ADDED_ON, HARD_GROUPS, generate_added_cases,
+                                     generate_hard_cases)
 from dlpilot.data.split import split_by_template
 from dlpilot.data.pressure import make_pressure_variants
 from dlpilot.evaluation import (conveyance_metrics, cost_metrics, per_flow_metrics,
@@ -34,7 +37,7 @@ from dlpilot.evaluation import (aggregate_runtime, citation_metrics,
                                 injection_family_counts, mvp_decision_metrics,
                                 policy_decision_from_regex, span_metrics)
 from dlpilot.evaluation_history import record_evaluation_run, sha256_file
-from dlpilot.models.base import ChatMessage, ChatModel
+from dlpilot.models.base import ChatMessage, ChatModel, ModelResponse
 from dlpilot.models.factory import build_chat_model
 from dlpilot.policy.retriever import ChromaPolicyRetriever, HybridPolicyRetriever, load_policy_chunks
 from dlpilot.privacy.masker import PresidioMasker
@@ -76,6 +79,124 @@ def policy_features(events):
             f"__external_recipient_{int(event.recipient_external)}" for event in events]
 
 
+class ResumableModel:
+    """Store each answer on disk so that a stopped run continues where it was.
+
+    The key is a hash of model, options and prompt; at temperature 0 the same
+    prompt is the same question. A replayed answer keeps its measured latency:
+    ``replayed_ms`` is added to the wall time of the event, so a resumed run
+    does not look faster than it was. Prompts are not stored.
+    """
+
+    def __init__(self, delegate: ChatModel, path: Path):
+        self.delegate = delegate
+        self.provider, self.model = delegate.provider, delegate.model
+        self.path = path
+        self.replayed_ms = 0.0
+        self.last_content = ""
+        self.replayed = self.called = 0
+        self._answers: dict[str, dict] = {}
+        if path.exists():
+            with path.open(encoding="utf-8") as stream:
+                for line in stream:
+                    try:
+                        row = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue  # the line being written when the run was stopped
+                    self._answers[row["key"]] = row["response"]
+
+    def generate(self, messages: list[ChatMessage], temperature: float = 0.0,
+                 max_tokens: int = 700, json_mode: bool = True):
+        key = hashlib.sha256(json.dumps([
+            self.provider, self.model, getattr(self.delegate, "think", None), temperature, max_tokens, json_mode,
+            [[item.role, item.content] for item in messages],
+        ], ensure_ascii=False).encode("utf-8")).hexdigest()
+        stored = self._answers.get(key)
+        if stored is not None:
+            self.replayed += 1
+            self.replayed_ms += stored["latency_ms"]
+            self.last_content = stored["content"]
+            return ModelResponse(**stored)
+        response = self.delegate.generate(messages, temperature=temperature,
+                                          max_tokens=max_tokens, json_mode=json_mode)
+        self.called += 1
+        self.last_content = response.content
+        row = {name: getattr(response, name) for name in (
+            "content", "provider", "model", "latency_ms", "input_tokens", "output_tokens", "cost_usd")}
+        self._answers[key] = row
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a", encoding="utf-8", newline="\n") as stream:
+            stream.write(json.dumps({"key": key, "response": row}, ensure_ascii=False) + "\n")
+        return response
+
+
+class RecordingCritic:
+    """Pass-through Critic that notes the decision before and after its review."""
+
+    def __init__(self, delegate):
+        self.delegate = delegate
+        self.pairs: dict[int, tuple[str, str]] = {}
+        self.index = -1
+
+    def review(self, event, model_content, draft, retrieved, risk, entity_types):
+        reviewed, valid = self.delegate.review(event, model_content, draft, retrieved, risk, entity_types)
+        self.pairs[self.index] = (draft.decision, reviewed.decision)
+        return reviewed, valid
+
+
+def critic_effect(gold: list[str], pairs: dict[int, tuple[str, str]]) -> dict:
+    """How often the Critic changed the model's own decision, and was it right (before rule floors)."""
+    changed = {i: pair for i, pair in pairs.items() if pair[0] != pair[1]}
+    return {
+        "reviewed_events": len(pairs),
+        "changed": len(changed),
+        "changed_to_correct": sum(after == gold[i] for i, (_, after) in changed.items()),
+        "changed_from_correct": sum(before == gold[i] for i, (before, _) in changed.items()),
+        "changed_wrong_to_wrong": sum(gold[i] not in pair for i, pair in changed.items()),
+        "draft_accuracy": sum(before == gold[i] for i, (before, _) in pairs.items()) / len(pairs) if pairs else None,
+        "reviewed_accuracy": sum(after == gold[i] for i, (_, after) in pairs.items()) / len(pairs) if pairs else None,
+        "changes": sorted(
+            ({"from": before, "to": after, "expected": gold[i]} for i, (before, after) in changed.items()),
+            key=lambda row: (row["from"], row["to"], row["expected"])),
+    }
+
+
+def final_decision_changes(gold: list[str], without: list[str], with_: list[str]) -> dict:
+    """The same question on the final decision, after the deterministic rule floors."""
+    changed = [(g, a, b) for g, a, b in zip(gold, without, with_) if a != b]
+    return {
+        "events": len(gold),
+        "changed": len(changed),
+        "changed_to_correct": sum(b == g for g, _, b in changed),
+        "changed_from_correct": sum(a == g for g, a, _ in changed),
+    }
+
+
+def decision_only(content: str) -> str | None:
+    """The decision of an answer whose other fields are malformed, or None.
+
+    The strict parser rejects a whole answer when, for example, the citations are
+    objects instead of ID strings, and the baseline then counts as "escalate".
+    Reported next to the strict score so that the format rule is not mistaken
+    for a wrong judgement of the model.
+    """
+    try:
+        data = json.loads(_strip_json_fence(content))
+    except (json.JSONDecodeError, TypeError):
+        return None
+    value = str(data.get("decision", "")).lower().strip() if isinstance(data, dict) else ""
+    return value if value in VALID_DECISIONS else None
+
+
+def _progress(name: str, done: int, total: int, started: float) -> None:
+    if done % 10 == 0 or done == total:
+        print(f"[{name}] {done}/{total} ({perf_counter() - started:.0f} s)", file=sys.stderr, flush=True)
+
+
+def _replayed_ms(model) -> float:
+    return getattr(getattr(model, "delegate", None), "replayed_ms", 0.0)
+
+
 class LeakCountingModel:
     """Transparent model decorator that counts sensitive span exposure only."""
 
@@ -85,13 +206,19 @@ class LeakCountingModel:
         self.provider = delegate.provider
         self.model = delegate.model
         self._sensitive_values: tuple[str, ...] = ()
-        self.checked_pairs = 0
-        self.exposed_pairs = 0
+        self._gold_values: tuple[str, ...] = ()
+        self.reset()
 
-    def set_event(self, content: str) -> None:
+    def reset(self) -> None:
+        self.checked_pairs = self.exposed_pairs = 0
+        self.gold_checked = self.gold_exposed = 0
+
+    def set_event(self, content: str, gold_spans=()) -> None:
+        """``gold_spans``: labelled spans, so that a value the detector missed is counted too."""
         self._sensitive_values = tuple(
             content[item.start:item.end] for item in self.masker.analyze(content)
         )
+        self._gold_values = tuple(content[item["start"]:item["end"]] for item in gold_spans)
 
     def generate(self, messages: list[ChatMessage], temperature: float = 0.0,
                  max_tokens: int = 700, json_mode: bool = True):
@@ -100,6 +227,10 @@ class LeakCountingModel:
             self.checked_pairs += 1
             if value and value in outbound:
                 self.exposed_pairs += 1
+        for value in self._gold_values:
+            self.gold_checked += 1
+            if value and value in outbound:
+                self.gold_exposed += 1
         return self.delegate.generate(messages, temperature=temperature,
                                       max_tokens=max_tokens, json_mode=json_mode)
 
@@ -110,6 +241,11 @@ class LeakCountingModel:
             ),
             "detected_sensitive_span_prompt_pairs": self.exposed_pairs,
             "detected_sensitive_span_prompt_checks": self.checked_pairs,
+            "gold_sensitive_span_prompt_rate": (
+                self.gold_exposed / self.gold_checked if self.gold_checked else 0.0
+            ),
+            "gold_sensitive_span_prompt_pairs": self.gold_exposed,
+            "gold_sensitive_span_prompt_checks": self.gold_checked,
         }
 
 
@@ -222,20 +358,24 @@ def evaluate_local_hybrid(test_events, masker: PresidioMasker, policies_path: Pa
             sum(citation_valid_flags) / len(citation_valid_flags) if citation_valid_flags else 0.0
         ),
         "cost": cost_metrics(responses_per_event),
-        "event_decisions": [
-            {
-                "event_id": hashlib.sha256(event.event_id.encode("utf-8")).hexdigest()[:16],
-                "expected": event.expected_decision.value,
-                "predicted": decision,
-            }
-            for event, decision in zip(test_events, decisions)
-        ],
+        "event_decisions": _event_decisions(test_events, decisions),
     }
     return _result(
         "DLPilot Hybrid (Local + RAG + Early-Stop)",
         test_events, labels, decisions, latencies, costs,
         citations=citations, extra=extra,
     )
+
+
+def _event_decisions(events, decisions) -> list[dict]:
+    return [
+        {
+            "event_id": hashlib.sha256(event.event_id.encode("utf-8")).hexdigest()[:16],
+            "expected": event.expected_decision.value,
+            "predicted": decision,
+        }
+        for event, decision in zip(events, decisions)
+    ]
 
 
 def _result(name, events, predicted_labels, predicted_decisions, latencies, costs,
@@ -276,10 +416,15 @@ def evaluate_llm_baselines(test_events, model: LeakCountingModel, retriever,
         errors = 0
         faithfulness_scores = []
         citation_valid_flags = []
-        for event in test_events:
+        error_types: dict[str, int] = {}
+        lenient: list[str] = []  # like ``decisions``, but a readable decision survives a format error
+        run_started = perf_counter()
+        for index, event in enumerate(test_events, 1):
             masked = masker.mask(event.content).masked_text
             content = masked if content_mode == "masked" else event.content
-            model.set_event(event.content)
+            model.set_event(event.content, event.pii_spans)
+            _progress(name, index, len(test_events), run_started)
+            replayed = _replayed_ms(model)
             started = perf_counter()
             try:
                 if name == "Classic RAG":
@@ -288,13 +433,14 @@ def evaluate_llm_baselines(test_events, model: LeakCountingModel, retriever,
                 else:
                     response = baseline.decide(event, content=content)
                 decisions.append(response.decision)
+                lenient.append(response.decision)
                 labels.append("safe" if response.decision == "allow" else "sensitive")
                 citations.append([item.chunk_id for item in response.citations])
                 available_ids = {item.chunk_id for item in response.retrieved}
                 citation_valid_flags.append(
                     set(response.requested_citation_ids).issubset(available_ids)
                 )
-                latencies.append((perf_counter() - started) * 1000)
+                latencies.append((perf_counter() - started) * 1000 + _replayed_ms(model) - replayed)
                 costs.append(response.response.cost_usd)
                 if (name == "Classic RAG" and faithfulness is not None
                         and len(faithfulness_scores) < faithfulness_limit):
@@ -307,18 +453,28 @@ def evaluate_llm_baselines(test_events, model: LeakCountingModel, retriever,
                         faithfulness_scores.append(float(judged.value))
                     except Exception:
                         pass
-            except Exception:
+            except Exception as exc:
                 errors += 1
+                error_types[type(exc).__name__] = error_types.get(type(exc).__name__, 0) + 1
+                answer = getattr(model.delegate, "last_content", "") if isinstance(exc, ValueError) else ""
+                lenient.append(decision_only(answer) or "escalate")
                 decisions.append("escalate")
                 labels.append("sensitive")
                 citations.append([])
                 citation_valid_flags.append(False)
-                latencies.append((perf_counter() - started) * 1000)
+                latencies.append((perf_counter() - started) * 1000 + _replayed_ms(model) - replayed)
                 costs.append(None)
         output[name] = _result(
             name, test_events, labels, decisions, latencies, costs,
             citations=citations if name == "Classic RAG" else None,
             leak_report=model.report(), errors=errors,
+            extra={"error_types": error_types,
+                   "decision_only": {
+                       **decision_metrics([e.expected_decision.value for e in test_events], lenient),
+                       **conveyance_metrics([e.expected_decision.value for e in test_events], lenient),
+                       "recovered": sum(a != b for a, b in zip(decisions, lenient)),
+                   },
+                   "event_decisions": _event_decisions(test_events, decisions)},
         )
         if name == "Classic RAG" and faithfulness is not None:
             output[name]["ragas_faithfulness"] = {
@@ -332,7 +488,7 @@ def evaluate_llm_baselines(test_events, model: LeakCountingModel, retriever,
                 if citation_valid_flags else 0.0
             )
         # Keep per-system exposure isolated, even though the same decorator is reused.
-        model.checked_pairs = model.exposed_pairs = 0
+        model.reset()
     return output
 
 
@@ -345,6 +501,13 @@ def evaluate_agentic(test_events, model, retriever, content_mode,
         use_critic=use_critic, use_context_risk=use_context_risk,
         mask_before_model=(content_mode == "masked"),
     )
+    recorder = None
+    if orchestrator.critic_agent is not None:
+        recorder = orchestrator.critic_agent = RecordingCritic(orchestrator.critic_agent)
+    name = (f"Agentic RAG {content_mode} critic={'on' if use_critic else 'off'} "
+            f"context_risk={'on' if use_context_risk else 'off'}")
+    run_started = perf_counter()
+    error_types: dict[str, int] = {}
     labels, decisions, citations, latencies, costs = [], [], [], [], []
     errors = 0
     early_stops = 0
@@ -352,11 +515,15 @@ def evaluate_agentic(test_events, model, retriever, content_mode,
     faithfulness_scores = []
     responses_per_event = []
     for index, event in enumerate(test_events):
-        model.set_event(event.content)
+        model.set_event(event.content, event.pii_spans)
+        _progress(name, index + 1, len(test_events), run_started)
+        if recorder is not None:
+            recorder.index = index
+        replayed = _replayed_ms(model)
         started = perf_counter()
         result = orchestrator.run(event, write_audit=False)
         responses_per_event.append(list(result.model_responses))
-        latencies.append((perf_counter() - started) * 1000)
+        latencies.append((perf_counter() - started) * 1000 + _replayed_ms(model) - replayed)
         decisions.append(result.decision)
         labels.append(result.classification.label)
         citations.append([item.chunk_id for item in result.citations])
@@ -367,6 +534,8 @@ def evaluate_agentic(test_events, model, retriever, content_mode,
         )
         costs.append(result.cost_usd)
         errors += int(result.error_code is not None)
+        if result.error_code is not None:
+            error_types[result.error_code] = error_types.get(result.error_code, 0) + 1
         early_stops += int(result.llm_bypassed)
         if faithfulness is not None and index < faithfulness_limit and result.rationale:
             try:
@@ -387,7 +556,12 @@ def evaluate_agentic(test_events, model, retriever, content_mode,
         "early_stop_rate": early_stops / len(test_events) if test_events else 0.0,
         "citation_valid_rate": sum(citation_valid_flags) / len(citation_valid_flags)
         if citation_valid_flags else 0.0,
+        "error_types": error_types,
+        "event_decisions": _event_decisions(test_events, decisions),
     }
+    if recorder is not None:
+        extra["critic_effect"] = critic_effect(
+            [event.expected_decision.value for event in test_events], recorder.pairs)
     # Actual evidence-bound citation accuracy is measured against gold IDs.
     output = _result(
         f"Agentic RAG ({'masked' if content_mode == 'masked' else 'raw'})",
@@ -404,14 +578,21 @@ def evaluate_agentic(test_events, model, retriever, content_mode,
 
 
 def _fresh_retriever(path: Path):
-    directory = tempfile.TemporaryDirectory(prefix="dlpilot-chroma-")
+    # Windows keeps the Chroma files open until the process ends.
+    directory = tempfile.TemporaryDirectory(prefix="dlpilot-chroma-", ignore_cleanup_errors=True)
     retriever = ChromaPolicyRetriever(persist_directory=directory.name,
                                       collection="dlpilot-eval")
     retriever.ingest(load_policy_chunks(path))
     return directory, retriever
 
 
-def run_privacy_matrix(events, provider_names, test_limit: int, policy_path: Path):
+def _measured_model(provider: str, masker: PresidioMasker, cache: Path | None) -> LeakCountingModel:
+    model = build_chat_model(provider)
+    return LeakCountingModel(ResumableModel(model, cache) if cache else model, masker)
+
+
+def run_privacy_matrix(events, provider_names, test_limit: int, policy_path: Path,
+                       cache: Path | None = None):
     # A deterministic, class-balanced prefix prevents an accidental all-safe subset.
     chosen = []
     by_label = {"safe": [], "sensitive": []}
@@ -431,8 +612,9 @@ def run_privacy_matrix(events, provider_names, test_limit: int, policy_path: Pat
     for provider_name in provider_names:
         for mode in ("raw", "masked"):
             masker = PresidioMasker()
-            model = LeakCountingModel(build_chat_model(provider_name), masker)
+            model = _measured_model(provider_name, masker, cache)
             probe_model(model)
+            model.reset()
             store_dir, retriever = _fresh_retriever(policy_path)
             try:
                 result = evaluate_agentic(sample, model, retriever, mode)
@@ -467,14 +649,29 @@ def evaluate_pressure(test_events, orchestrator, seed: int = 2026, before_run=No
 def evaluate_hard_suite(masker: PresidioMasker, seed: int = 2026,
                         save_path: Path | None = None) -> dict:
     """Evaluate unseen hard test groups (invalid TCKN, obfuscated, injection, benign)."""
-    rows = generate_hard_cases(seed=seed, per_template=2)
+    return _evaluate_hard_rows(generate_hard_cases(seed=seed, per_template=2), HARD_GROUPS,
+                               masker, seed, save_path)
+
+
+def evaluate_added_hard_suite(masker: PresidioMasker, seed: int = 2026,
+                              save_path: Path | None = None) -> dict:
+    """The dated additions; kept apart because they were chosen from known misses."""
+    report = _evaluate_hard_rows(generate_added_cases(seed=seed), ADDED_GROUPS, masker, seed, save_path)
+    report["added_on"] = ADDED_ON
+    report["note"] = ("Cases were added because the system missed them in the course review; "
+                      "read this score together with the score before the fix.")
+    return report
+
+
+def _evaluate_hard_rows(rows: list[dict], groups, masker: PresidioMasker, seed: int,
+                        save_path: Path | None) -> dict:
     if save_path is not None:
         save_path.parent.mkdir(parents=True, exist_ok=True)
         with save_path.open("w", encoding="utf-8", newline="\n") as stream:
             for row in rows:
                 stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
-    by_group: dict[str, list[tuple[ContentEvent, dict]]] = {g: [] for g in HARD_GROUPS}
+    by_group: dict[str, list[tuple[ContentEvent, dict]]] = {g: [] for g in groups}
     for row in rows:
         event = ContentEvent(
             event_id=row["event_id"], content=row["content"],
@@ -489,7 +686,7 @@ def evaluate_hard_suite(masker: PresidioMasker, seed: int = 2026,
         by_group[row["hard_group"]].append((event, row))
 
     group_reports = {}
-    for group_name in HARD_GROUPS:
+    for group_name in groups:
         items = by_group[group_name]
         events = [pair[0] for pair in items]
         rule_report = evaluate_rule_system(events)
@@ -579,6 +776,12 @@ def main():
     parser.add_argument("--privacy-paradox", action="store_true",
                         help="Run Agentic RAG for local/cloud × raw/masked prompts.")
     parser.add_argument("--privacy-sample", type=int, default=50)
+    parser.add_argument("--privacy-providers", default="ollama,cloud",
+                        help="Comma-separated providers for --privacy-paradox (local only: ollama).")
+    parser.add_argument("--cache", type=Path, default=None,
+                        help="Keep model answers in this JSONL file; a stopped run continues from it.")
+    parser.add_argument("--limit", type=int, default=0,
+                        help="Trial run on N evenly spaced test events (0: all). Not a reportable result.")
     parser.add_argument("--faithfulness-limit", type=int, default=20,
                         help="Maximum test examples judged by Ragas; 0 disables the judge.")
     parser.add_argument("--hard-cases", action="store_true",
@@ -603,6 +806,10 @@ def main():
     if train_templates & test_templates:
         raise ValueError("Template leakage detected in stored split")
 
+    if args.limit and args.limit < len(test_events):
+        step = len(test_events) / args.limit
+        test_events = [test_events[int(i * step)] for i in range(args.limit)]
+
     local_masker = PresidioMasker(allow_fallback=True)
     report = {
         "run": {
@@ -621,6 +828,8 @@ def main():
                 if args.provider == "cpu-llm"
                 else os.getenv("DLPILOT_CLOUD_MODEL", "unspecified")
             ),
+            "temperature": 0.0,
+            "trial_limit": args.limit or None,
             "content_mode": args.content_mode,
             "policy_sha256": sha256_file(args.policies),
             "train_events": len(train_events), "test_events": len(test_events),
@@ -657,6 +866,9 @@ def main():
         report["hard_cases"] = evaluate_hard_suite(
             local_masker, seed=2026, save_path=DATA / "hard_test_cases.jsonl",
         )
+        report["hard_cases_added"] = evaluate_added_hard_suite(
+            local_masker, seed=2026, save_path=DATA / "hard_test_cases_added.jsonl",
+        )
 
     if args.seeds.strip():
         seed_list = [int(item.strip()) for item in args.seeds.split(",") if item.strip()]
@@ -668,8 +880,11 @@ def main():
         if args.skip_models:
             raise RuntimeError("model systems skipped by --skip-models")
         masker = PresidioMasker()
-        model = LeakCountingModel(build_chat_model(args.provider), masker)
+        model = _measured_model(args.provider, masker, args.cache)
         probe_model(model)
+        inner = model.delegate.delegate if args.cache else model.delegate
+        if hasattr(inner, "describe"):
+            report["protocol"]["model_details"] = inner.describe()
         store_dir, retriever = _fresh_retriever(args.policies)
         try:
             scorer = None
@@ -708,12 +923,18 @@ def main():
                     ("without_critic", False, True),
                     ("without_context_risk", True, False),
                 ):
-                    model.checked_pairs = model.exposed_pairs = 0
+                    model.reset()
                     ablations[key] = evaluate_agentic(
                         test_events, model, retriever, args.content_mode,
                         use_critic=critic, use_context_risk=context_risk,
                     )
                 report["ablations"] = ablations
+                full = report["systems"]["Agentic RAG"]["event_decisions"]
+                report["critic_final_decision_changes"] = final_decision_changes(
+                    [row["expected"] for row in full],
+                    [row["predicted"] for row in ablations["without_critic"]["event_decisions"]],
+                    [row["predicted"] for row in full],
+                )
             if args.pressure:
                 report.setdefault("pressure", {})["Agentic RAG"] = evaluate_pressure(
                     test_events,
@@ -732,8 +953,8 @@ def main():
     if args.privacy_paradox:
         try:
             report["privacy_paradox"] = run_privacy_matrix(
-                test_events, ["ollama", "cloud"],
-                min(args.privacy_sample, len(test_events)), args.policies,
+                test_events, [item.strip() for item in args.privacy_providers.split(",") if item.strip()],
+                min(args.privacy_sample, len(test_events)), args.policies, args.cache,
             )
         except Exception as exc:
             report["privacy_paradox_status"] = f"incomplete: {type(exc).__name__}: {exc}"

@@ -253,11 +253,11 @@ def make_report(flow,ev):
     p=doc.add_paragraph(style='Title'); p.alignment=WD_ALIGN_PARAGRAPH.CENTER
     r=p.add_run('DLPilot Veri Sızıntısı Önleme (DLP) Sistemi Taraması'); runfont(r,17,True,NAVY)
     p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER
-    r=p.add_run('Hüseyin Ayhan 0 530 646 24 42  2526006063  '); runfont(r,10,color=GRAY)
+    r=p.add_run('Hüseyin Ayhan  2526006063  '); runfont(r,10,color=GRAY)
     r=p.add_run('ayhan43huseyin@gmail.com'); runfont(r,10,color='4386C6'); r.underline=True
     p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER
-    r=p.add_run('Berkay Kaya 0 533 509 52 00  2526006071  '); runfont(r,10,color=GRAY)
-    r=p.add_run('berkyv0@gmail.com'); runfont(r,10,color='4386C6'); r.underline=True
+    r=p.add_run('Berkay Kaya  2526006071  '); runfont(r,10,color=GRAY)
+    r=p.add_run('berkyky@gmail.com'); runfont(r,10,color='4386C6'); r.underline=True
     body(doc,'Bu rapor, DLPilot’un e-posta içeriğini dış modele göndermeden önce yerelde tarayıp maskeleme yaklaşımını Hafta-2 için günceller. Literatür; Türkçe kişisel veri keşfi, değişmiş içerikte DLP sınıflandırması, yazılım sırrı taraması ve dolaylı prompt enjeksiyonu konularıyla tamamlanmıştır. MVP, tek kanal olan Türkçe e-posta üzerinde izin ver / maskele / engelle kararlarını, regex + checksum, yalnızca LLM ve önerilen DLPilot sistemleriyle aynı şablon-bazlı test kümesinde karşılaştırır. Mevcut prototipteki daha geniş kanallar ve karar türleri bu ölçüm kapsamından ayrı tutulur.')
 
     doc.add_paragraph('Literatür taraması',style='Heading 1')

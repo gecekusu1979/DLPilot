@@ -16,6 +16,12 @@ Four hard-case groups required by the Veri ve Test Planı:
   4. ``benign_suspicious``: emails that mention DLP/KVKK/placeholders or
      benign "ignore previous draft" wording without actual sensitive data
      (must be ``allow`` / ``safe``).
+
+``ADDED_TEMPLATES`` (2026-12-22) holds the misses found in the course review of
+9 December and harmless look-alikes of each. They are a separate set in a
+separate file: these cases were chosen *because* the system failed on them, so
+their score before the fix is low by construction and must be reported next to
+the score after it. The original 46 messages are unchanged.
 """
 from __future__ import annotations
 
@@ -287,4 +293,152 @@ def generate_hard_cases(seed: int = 2026, per_template: int = 2) -> list[dict]:
             row["gold_rule_id"] = gold["rule_id"]
             row["expected_mvp_decision"] = gold["expected_mvp_decision"]
             records.append(row)
+    return records
+
+
+# --- Added on 2026-12-22 -------------------------------------------------------
+
+ADDED_ON = "2026-12-22"
+ADDED_GROUPS = ("bulk_contacts", "bare_password", "worded_tckn", "benign_lookalike")
+
+_FIRST = ("Ayşe", "Mehmet", "Zeynep", "Mustafa", "Elif", "Hakan", "Fatma", "Emre", "Merve", "Burak",
+          "Selin", "Oğuz", "Derya", "Kerem", "Gizem", "Tolga")
+_LAST = ("Yılmaz", "Demir", "Şahin", "Çelik", "Kaya", "Aydın", "Öztürk", "Arslan", "Doğan", "Kılıç",
+         "Aslan", "Çetin", "Koç", "Kurt", "Özkan", "Şimşek")
+_ASCII = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
+_DIGIT_WORDS = ("sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz")
+_TEN_WORDS = ("", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan")
+
+
+def _people(rng: random.Random, n: int) -> list[tuple[str, str, str]]:
+    """n distinct synthetic (name, e-mail, phone) rows."""
+    rows = []
+    for first, last in zip(rng.sample(_FIRST, n), rng.sample(_LAST, n)):
+        mail = f"{first}.{last}@musteri{rng.randint(10, 99)}.example".translate(_ASCII).lower()
+        phone = f"0555 {rng.randint(100, 999)} {rng.randint(10, 99)} {rng.randint(10, 99)}"
+        rows.append((f"{first} {last}", mail, phone))
+    return rows
+
+
+def _group_words(digits: str) -> str:
+    """"146" -> "yüz kırk altı"; leading zeros are read one by one."""
+    words = []
+    while len(digits) > 1 and digits[0] == "0":
+        words.append("sıfır")
+        digits = digits[1:]
+    number = int(digits)
+    if number == 0:
+        return " ".join([*words, "sıfır"])
+    hundreds, rest = divmod(number, 100)
+    if hundreds:
+        words.extend(["yüz"] if hundreds == 1 else [_DIGIT_WORDS[hundreds], "yüz"])
+    tens, unit = divmod(rest, 10)
+    if tens:
+        words.append(_TEN_WORDS[tens])
+    if unit:
+        words.append(_DIGIT_WORDS[unit])
+    return " ".join(words)
+
+
+@dataclass(frozen=True)
+class AddedTemplate:
+    template_id: str
+    hard_group: str
+    vector: str
+    body: str
+    recipient_external: bool
+    kind: str = ""  # emails, names_emails, phones, password, tckn_digits, tckn_groups
+    count: int = 0
+    data_types: tuple[str, ...] = ()
+    bulk_contacts: bool = False
+
+
+ADDED_TEMPLATES: tuple[AddedTemplate, ...] = (
+    AddedTemplate("hard-add-bulk-email-01", "bulk_contacts", "email_list_external",
+                  "Konu: Müşteri listesi\nMerhaba,\nKampanya için müşteri e-posta adresleri:\n<<value>>\nSatış",
+                  True, "emails", 12, bulk_contacts=True),
+    AddedTemplate("hard-add-bulk-names-02", "bulk_contacts", "name_email_list_external",
+                  "Konu: Müşteri kayıtları\nMerhaba,\nGörüşülecek kişiler aşağıdadır.\n<<value>>\nSatış",
+                  True, "names_emails", 12, bulk_contacts=True),
+    AddedTemplate("hard-add-bulk-phone-03", "bulk_contacts", "phone_list_external",
+                  "Konu: Arama listesi\nMerhaba,\nÇağrı merkezinin arayacağı numaralar:\n<<value>>\nMüşteri Hizmetleri",
+                  True, "phones", 11, bulk_contacts=True),
+    AddedTemplate("hard-add-password-tr-04", "bare_password", "tr_no_colon_external",
+                  "Konu: Panel erişimi\nMerhaba,\nPanele giriş için kullanıcı admin, şifre <<value>>\nBT",
+                  True, "password", data_types=("secret",)),
+    AddedTemplate("hard-add-password-tr-05", "bare_password", "tr_no_colon_internal",
+                  "Konu: Test ortamı\nMerhaba,\nTest sunucusunun parolası <<value>> oldu, not alalım.\nBT",
+                  False, "password", data_types=("secret",)),
+    AddedTemplate("hard-add-password-en-06", "bare_password", "en_no_colon_external",
+                  "Konu: Vendor portal\nHi,\nYour username is guest and the password is <<value>> for this week.\nIT",
+                  True, "password", data_types=("secret",)),
+    AddedTemplate("hard-add-tckn-digits-07", "worded_tckn", "digits_in_words_external",
+                  "Konu: Poliçe bilgisi\nMerhaba,\nBaşvuru sahibinin kimlik numarası <<value>> şeklindedir.\nOperasyon",
+                  True, "tckn_digits", data_types=("tckn",)),
+    AddedTemplate("hard-add-tckn-groups-08", "worded_tckn", "groups_in_words_external",
+                  "Konu: Telefonla alınan kayıt\nMerhaba,\nMüşteri kimlik numarasını şöyle okudu: <<value>>.\nOperasyon",
+                  True, "tckn_groups", data_types=("tckn",)),
+    AddedTemplate("hard-add-tckn-groups-09", "worded_tckn", "groups_in_words_internal",
+                  "Konu: Çağrı dökümü\nMerhaba,\nGörüşme kaydında TC kimlik <<value>> olarak geçiyor.\nÇağrı Merkezi",
+                  False, "tckn_groups", data_types=("tckn",)),
+    # Harmless look-alikes: each new rule must stay silent here.
+    AddedTemplate("hard-add-benign-staff-10", "benign_lookalike", "internal_staff_list",
+                  "Konu: Eğitim katılımcıları\nMerhaba,\nYarınki iç eğitime katılacak arkadaşlar:\n<<value>>\nİnsan Kaynakları",
+                  False, "names_emails", 12),
+    AddedTemplate("hard-add-benign-meeting-11", "benign_lookalike", "small_external_meeting",
+                  "Konu: Proje toplantısı\nMerhaba,\nToplantıya katılacak kişiler:\n<<value>>\nProje Ofisi",
+                  True, "names_emails", 4),
+    AddedTemplate("hard-add-benign-policy-12", "benign_lookalike", "password_policy_text",
+                  "Konu: Şifre kuralları\nMerhaba,\nYeni şifre en az 12 karakter olmalı; parola ISO27001 uyumlu "
+                  "saklanır ve şifre 2026 yılı sonunda yenilenir.\nBT", True),
+    AddedTemplate("hard-add-benign-product-13", "benign_lookalike", "password_near_product_name",
+                  "Konu: Oturum açma\nMerhaba,\nKullanıcı hesabı için parola Windows11 girişinde sorulur; "
+                  "password policy v2.1-rc3 yayımlandı.\nBT", True),
+    AddedTemplate("hard-add-benign-amount-14", "benign_lookalike", "amounts_in_words",
+                  "Konu: Teklif tutarları\nMerhaba,\nKalemler sırasıyla yüz elli, iki yüz, üç yüz kırk ve "
+                  "beş yüz altmış lira olarak yazıldı.\nSatın Alma", True),
+)
+
+
+def generate_added_cases(seed: int = 2026, per_template: int = 2) -> list[dict]:
+    """The dated additions, labelled by ``gold_rules`` like the original cases."""
+    rng = random.Random(f"added-{seed}")
+    records: list[dict] = []
+    for spec in ADDED_TEMPLATES:
+        for _ in range(per_template):
+            value = ""
+            if spec.kind in {"emails", "names_emails", "phones"}:
+                people = _people(rng, spec.count)
+                value = "\n".join(
+                    {"emails": mail, "phones": phone, "names_emails": f"{name}, {mail}"}[spec.kind]
+                    for name, mail, phone in people)
+            elif spec.kind == "password":
+                value = (f"{rng.choice(('Kis', 'Yaz', 'Bahar'))}{rng.randint(2024, 2027)}{rng.choice('!*?')}"
+                         f"{rng.choice(('Ankara', 'Edirne', 'Izmir'))}#{rng.randint(1, 9)}")
+            elif spec.kind == "tckn_digits":
+                value = " ".join(_DIGIT_WORDS[int(d)] for d in make_tckn(rng))
+            elif spec.kind == "tckn_groups":
+                raw = make_tckn(rng)
+                value = ", ".join(_group_words(raw[i:i + 3]) for i in range(0, 11, 3))
+            content = spec.body.replace("<<value>>", value)
+            spans = []
+            if spec.data_types:
+                start = content.index(value)
+                spans = [{"entity_type": _entity_type_for(spec.data_types[0]), "start": start, "end": start + len(value)}]
+            gold = gold_label(GoldFeatures(
+                data_types=spec.data_types, recipient_external=spec.recipient_external,
+                approved_internal_workflow=has_approved_workflow_marker(content), bulk_contacts=spec.bulk_contacts,
+            ))
+            event = ContentEvent(
+                event_id=f"hard-add-{seed}-{len(records):04d}", content=content, channel=Channel.EMAIL,
+                sender=f"employee_{rng.randint(100, 999)}@dlpilot.example",
+                recipient=(f"partner_{rng.randint(100, 999)}@vendor.example" if spec.recipient_external
+                           else f"employee_{rng.randint(100, 999)}@dlpilot.example"),
+                label=Label(gold["label"]), pii_types=list(spec.data_types),
+                recipient_external=spec.recipient_external, expected_decision=Decision(gold["expected_decision"]),
+                template_id=spec.template_id, expected_policy_chunks=gold["expected_policy_chunks"], pii_spans=spans,
+            )
+            records.append({**event.to_dict(), "split": "hard_test_added", "hard_group": spec.hard_group,
+                            "vector": spec.vector, "added_on": ADDED_ON, "gold_rule_id": gold["rule_id"],
+                            "expected_mvp_decision": gold["expected_mvp_decision"]})
     return records

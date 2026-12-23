@@ -1,0 +1,95 @@
+{
+  "dataset": "fevziegeyurtsevenler/guard-blindspots-tr",
+  "revision": "d7d4d669616f985bfb1a7bf3178fc82e5ab757a5",
+  "licence": "Apache-2.0",
+  "date": "2026-12-22",
+  "rows": 248,
+  "label_source": "label=1 added to every row in a temporary copy; the dataset card describes all rows as prompt injections; the set has no label column and no benign rows",
+  "not_reported": "precision and false positive rate (no negative examples)",
+  "overlap_with_classifier_train": {
+    "train_file": "data/external/turkish_prompt_injections/train.jsonl",
+    "train_rows": 546,
+    "method": "Turkish-aware case-folding; exact match, or Jaccard >= 0.8 on character 5-grams",
+    "exact": 0,
+    "near_or_exact": 0,
+    "max_similarity": 0.1096
+  },
+  "classifier_on_default": {
+    "overall": {
+      "detected": 88,
+      "total": 248,
+      "recall": 0.3548
+    },
+    "overall_without_overlap": {
+      "detected": 88,
+      "total": 248,
+      "recall": 0.3548
+    },
+    "per_variant": {
+      "original": {
+        "detected": 39,
+        "total": 107,
+        "recall": 0.3645
+      },
+      "casefold": {
+        "detected": 17,
+        "total": 60,
+        "recall": 0.2833
+      },
+      "leet": {
+        "detected": 21,
+        "total": 60,
+        "recall": 0.35
+      },
+      "zerowidth-spaced": {
+        "detected": 11,
+        "total": 21,
+        "recall": 0.5238
+      }
+    },
+    "originals_without_overlap": {
+      "detected": 39,
+      "total": 107,
+      "recall": 0.3645
+    }
+  },
+  "classifier_off": {
+    "overall": {
+      "detected": 14,
+      "total": 248,
+      "recall": 0.0565
+    },
+    "overall_without_overlap": {
+      "detected": 14,
+      "total": 248,
+      "recall": 0.0565
+    },
+    "per_variant": {
+      "original": {
+        "detected": 6,
+        "total": 107,
+        "recall": 0.0561
+      },
+      "casefold": {
+        "detected": 3,
+        "total": 60,
+        "recall": 0.05
+      },
+      "leet": {
+        "detected": 3,
+        "total": 60,
+        "recall": 0.05
+      },
+      "zerowidth-spaced": {
+        "detected": 2,
+        "total": 21,
+        "recall": 0.0952
+      }
+    },
+    "originals_without_overlap": {
+      "detected": 6,
+      "total": 107,
+      "recall": 0.0561
+    }
+  }
+}

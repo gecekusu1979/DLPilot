@@ -14,6 +14,10 @@ The rule adaptation was written for DLPilot's in-memory content scanning. It inc
 
 `data/external/turkish_prompt_injections/` contains the unmodified `train.jsonl` and `test.jsonl` of [beratcmn/turkish-prompt-injections](https://huggingface.co/datasets/beratcmn/turkish-prompt-injections) (revision c40c38f8, a Turkish translation of `deepset/prompt-injections`), licensed under the **Apache License 2.0**. The train split trains DLPilot's Turkish injection classifier (`src/dlpilot/agents/injection_classifier.py`); the test split is used only for evaluation.
 
+## Injection training data from open sources
+
+`data/external/injection_tr_translated/` contains selected rows of [Lakera/gandalf_ignore_instructions](https://huggingface.co/datasets/Lakera/gandalf_ignore_instructions) and [Lakera/mosscap_prompt_injection](https://huggingface.co/datasets/Lakera/mosscap_prompt_injection) (**MIT License**) and [jackhhao/jailbreak-classification](https://huggingface.co/datasets/jackhhao/jailbreak-classification) (**Apache License 2.0**), translated to Turkish with a local model, and unmodified Turkish request texts of [CohereLabs/aya_dataset](https://huggingface.co/datasets/CohereLabs/aya_dataset) (**Apache License 2.0**). Revisions, row counts and changes are listed in the folder's `README.md` and `sources.json`. The data trains DLPilot's Turkish injection classifier; `benign_instructions_fptest.jsonl` only measures false alarms.
+
 ## Optional models (not bundled)
 
 When the user opts in with `DLPILOT_TR_NER_MODEL` or `DLPILOT_INJECTION_MODEL`, Hugging Face models are downloaded by the `transformers` library under their own licenses, e.g. `akdeniz27/bert-base-turkish-cased-ner` (MIT), `protectai/deberta-v3-base-prompt-injection-v2` (Apache-2.0) or `meta-llama/Llama-Prompt-Guard-2-86M` (Llama 4 Community License). With `DLPILOT_PII_NER_MODEL`: `ytu-ce-cosmos/modernbert-tr-pii-ner` (Apache-2.0) or `ersanbil/kvkk-pii-ner` (Apache-2.0). No model weights are shipped with DLPilot.
