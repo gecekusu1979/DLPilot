@@ -9,6 +9,8 @@ Bu rapor, Türkçe prompt enjeksiyonu tespitinde yapılan değişikliği ve değ
 - `beratcmn` kümesinin test bölümünde recall **düşmüştür**: 43/59'dan 36/59'a (0,729 → 0,610). Yanlış alarm iki durumda da 0/56'dır.
 - Tek bir yakalama oranı bütün saldırıları temsil etmez; iki kümenin sonucu birlikte okunmalıdır.
 
+> **23 Aralık 2026 notu.** Bu rapor 22 Aralık sürümüne aittir. Sınıflandırıcı ertesi gün yeniden düzenlenmiş, `beratcmn` recall değerindeki düşüş büyük ölçüde giderilmiştir (42/59). `guard-blindspots-tr` sonucu bu çalışmada bir tasarım kararını etkilediği için küme artık mühürlü test sayılmaz ([23 Aralık raporu](gelistirme_2026-12-23.md)).
+
 ## Yapılan değişiklikler
 
 1. **Gizlenmiş yazım.** Görünmez karakterler, benzer görünümlü harfler, harf arası boşluk ve rakamla yazım, kurallardan ve sınıflandırıcıdan önce ortak bir biçime çevrilir (`agents/text_folding.py`).

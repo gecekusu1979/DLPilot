@@ -27,6 +27,16 @@ from .user_risk import UserRiskBook, enabled as user_risk_enabled, tighten
 
 
 APPROVAL_DECISIONS = {"block", "quarantine", "escalate"}
+CRITIC_MODES = ("always", "on_disagreement")
+
+
+def _critic_mode(value: str | None) -> str:
+    """``always``: the Critic reviews every draft. ``on_disagreement``: only when the draft would end in
+    another decision than the written rules alone give, so an extra model call is spent where two views conflict."""
+    mode = (value or os.getenv("DLPILOT_CRITIC_MODE", "") or "always").strip().lower()
+    if mode not in CRITIC_MODES:
+        raise ValueError(f"Unknown Critic mode {mode!r}; use one of {', '.join(CRITIC_MODES)}")
+    return mode
 
 
 @dataclass(frozen=True)
@@ -304,7 +314,9 @@ class AgenticOrchestrator:
                  tenant_id: str | None = None,
                  drip_tracker: DripTracker | None = None,
                  user_risk_book: UserRiskBook | None = None,
-                 custom_rules: list[dict] | None = None):
+                 custom_rules: list[dict] | None = None,
+                 critic_mode: str | None = None):
+        self.critic_mode = _critic_mode(critic_mode)
         self.masker = masker or PresidioMasker()
         self.classifier = ContentClassificationAgent(self.masker)
         self.retrieval_agent = PolicyRetrievalAgent(retriever, top_k=top_k)
@@ -461,7 +473,7 @@ class AgenticOrchestrator:
             responses.append(draft.response)
             schema_retries = len(draft.prior_responses)
             final = draft
-            if self.critic_agent:
+            if self.critic_agent and self._needs_critic(event, classification, risk, retrieved, draft):
                 final, citation_valid = self.critic_agent.review(
                     event, model_content, draft, retrieved, risk, entity_types,
                 )
@@ -588,6 +600,21 @@ class AgenticOrchestrator:
         if write_audit:
             result = replace(result, audit_path=self.audit_logger.append(event, result))
         return result
+
+    def _needs_critic(self, event, classification: ContentClassification, risk: RiskAssessment,
+                      retrieved: list[RetrievedPolicy], draft: PolicyDecisionResult) -> bool:
+        if self.critic_mode == "always":
+            return True
+        def after_floors(answer: PolicyDecisionResult) -> PolicyDecisionResult:
+            return self._apply_policy_floors(event, classification, risk, list(retrieved), answer,
+                                             retrieval_agent=self.retrieval_agent, tenant_id=self.tenant_id)
+
+        # The checks that follow the Critic can overrule a draft as well: an "allow" with unsupported citations
+        # is escalated. Compare the decision the draft would end in, not the word it uses.
+        grounding = grounding_check(draft.rationale, draft.requested_citation_ids, retrieved).as_dict()
+        outcome = self._quality_floor(after_floors(draft), grounding,
+                                      apply_calibrator(load_calibrator(), draft.confidence))
+        return outcome.decision != after_floors(replace(draft, decision="allow")).decision
 
     @staticmethod
     def _quality_floor(answer: PolicyDecisionResult, grounding: dict | None,

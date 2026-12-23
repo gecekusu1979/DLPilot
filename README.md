@@ -75,10 +75,12 @@ MVP, Türkçe e-posta metnini ve üç kararı (izin ver, maskele, engelle) kapsa
 - **Türkçe ad tespiti:** `src/dlpilot/privacy/turkish_names.py` — ekleri dikkate alan ad/soyad sözlüğü; isteğe bağlı BERTurk NER (`DLPILOT_TR_NER_MODEL`).
 - **Bağlam ve güven kademesi:** `src/dlpilot/privacy/context.py` — 300 karakterlik anahtar kelime penceresi, yüksek/orta güven; VKN, MERSİS, pasaport ve plaka (`turkish_kvkk.py`).
 - **Gizli anahtar kuralları:** `src/dlpilot/privacy/gitleaks_rules.py` ve `rules/gitleaks.toml` (gitleaks, MIT, 216 kural), kurum izin listesi (`DLPILOT_SECRET_ALLOWLIST`), CLI `--sarif`.
-- **Ek tespit türleri:** `privacy/card_details.py` (CVV/SKT), `privacy/employee_records.py` (özlük verisi), `privacy/business_secrets.py` (`data/project_codenames.txt`, içsel bilgi sözlüğü; SPK-106/107 ve TTK-55 özetleri).
+- **Ek tespit türleri:** `privacy/card_details.py` (kart numarası olmadan da CVV/SKT), `privacy/employee_records.py` (adı geçen veya belirli bir çalışana ait özlük verisi), `privacy/business_secrets.py` (`data/project_codenames.txt`, içsel bilgi sözlüğü; SPK-106/107 ve TTK-55 özetleri).
 - **Toplu veri eşiği:** `agents/context_risk.py` — aynı türden 10 veya daha fazla farklı TCKN, TR IBAN ya da kart numarası (`DLPILOT_BULK_THRESHOLD`); dış alıcıya giden iletide 10 veya daha fazla farklı e-posta adresi, telefon ya da kişi adı analist incelemesine gider (`DLPILOT_BULK_CONTACT_THRESHOLD`).
 - **Prompt enjeksiyonu tespiti:** `agents/injection_detector.py` — yazar, alıntı ve ek kanalları ayrı puanlanır; isteğe bağlı DeBERTa/Prompt Guard sınıflandırıcısı (`DLPILOT_INJECTION_MODEL`) ve isteğe bağlı yerel model denetimi (`DLPILOT_INJECTION_LLM=1`, `agents/injection_judge.py`). Gizlenmiş yazımlar `agents/text_folding.py` ile çözülür.
-- **Türkçe enjeksiyon sınıflandırıcısı:** `agents/injection_classifier.py` — açık veri kümeleri (`data/external/`), bu proje için yazılmış örnekler ve DLPilot'un zararsız e-postalarıyla eğitilen TF-IDF modeli. 22 Aralık 2026 sürümü `guard-blindspots-tr` kümesindeki 248 saldırının 198'ini yakalamış (önceki sürüm 88), 1.997 sıradan istemde 3 yanlış alarm vermiştir (önceki sürüm 78); `beratcmn` test bölümünde recall 0.729'dan 0.610'a inmiştir ([ayrıntı](reports/enjeksiyon_iyilestirmesi_2026-12-22.md)). `DLPILOT_INJECTION_CLASSIFIER=0` kapatır.
+- **Türkçe enjeksiyon sınıflandırıcısı:** `agents/injection_classifier.py` — açık veri kümeleri (`data/external/`), bu proje için yazılmış örnekler ve DLPilot'un zararsız e-postalarıyla eğitilen TF-IDF modeli; metni hem bütün olarak hem cümle cümle okur. 23 Aralık 2026 sürümü `guard-blindspots-tr` kümesinde 198/248 (ilk sürüm 88), `beratcmn` test bölümünde 42/59 (ilk sürüm 43), aynı saldırılar e-posta içine yerleştirildiğinde 40/59 (ilk sürüm 18) saldırı yakalar; 1.997 sıradan istemde 8 yanlış alarm verir (ilk sürüm 78) ([ayrıntı](reports/gelistirme_2026-12-23.md)). `DLPILOT_INJECTION_CLASSIFIER=0` kapatır.
+- **Critic kipi:** `DLPILOT_CRITIC_MODE=on_disagreement`, Critic'i yalnızca modelin taslağı ile yazılı kuralların sonucu ayrıştığında çağırır; varsayılan `always` değeridir.
+- **Bağımsız test aracı:** `scripts/bagimsiz_test.py` — ekip dışından yazar için form, kararı göstermeyen etiketleme formları, Cohen kappa ve ölçüm betiğine aktarma.
 - **Karar izi:** `AgenticResult.decision_trace` ve arayüzdeki **Karar nasıl oluştu?** bölümü, bulguların ve karar aşamalarının hangi sonuca yol açtığını gösterir.
 - **Yazılı altın kural tablosu ve etiket incelemesi:** `src/dlpilot/data/gold_rules.py`, `scripts/review_labels.py`. İki yazarın ortak etiketleri ve revizyon bilgisi [etiketleme notundadır](data/label_review/ETIKET_NOTU.md).
 - **Görülmemiş zor test grupları:** `src/dlpilot/data/hard_cases.py` (`invalid_tckn`, `obfuscated_numbers`, `prompt_injection`, `benign_suspicious`; 46 ileti). 22 Aralık 2026'da eklenen 28 ileti (`bulk_contacts`, `bare_password`, `worded_tckn`, `benign_lookalike`) ayrı dosyada tutulur ve düzeltme öncesi sonuçla birlikte raporlanır: [kural iyileştirmesi raporu](reports/kural_iyilestirmesi_2026-12-22.md).
@@ -130,9 +132,9 @@ Aşağıdaki bileşenler MVP kapsamının dışındadır. Gerçek kullanım orta
 
 Projenin geliştirilme sürecinde farklı yapay zekâ modellerinin çeşitli alanlardaki güçlü yönlerinden yararlanılmıştır. Her modelin farklı görevlerde sunduğu avantajlar göz önünde bulundurularak ihtiyaç duyulan aşamalarda Claude Opus 5.5, Claude Opus 5.6, GPT-6 Astra ve Gemini 4 Neon modellerinden destek alınmıştır.
 
-Claude Opus 5.5 kodun yazılması, raporların hazırlanması ve arayüzün geliştirilmesinde; Claude Opus 5.6, 22 Aralık 2026 tarihli kural düzeltmelerinin, prompt enjeksiyonu tespitindeki geliştirmenin ve bunun için yazılan eğitim örneklerinin, ölçüm betiklerinin ve belge metinlerinin hazırlanmasında; GPT-6 Astra model eğitimi, kod düzenlemeleri ve PDF belgelerinin düzenlenmesinde; Gemini 4 Neon ise ayrıntılı araştırma aşamasında kullanılmıştır. Çalışma sürecinde Claude Code, ChatGPT, Antigravity ve Ollama ile buna bağlı Hermes araçlarından yararlanılmıştır. Yerel olarak çalıştırılan Gemma 4 modeli, yalnızca LLM, klasik RAG ve Agentic RAG sistemlerinin ölçümünde karar modeli olarak, ayrıca enjeksiyon sınıflandırıcısının açık kaynaklı eğitim metinlerinin Türkçeye çevrilmesinde ve isteğe bağlı enjeksiyon denetiminde kullanılmıştır. Sentetik e-postaların ve test örneklerinin hazırlanmasında da gerekli görülen yerlerde yapay zekâ desteği alınmıştır.
+Claude Opus 5.5 kodun yazılması, raporların hazırlanması ve arayüzün geliştirilmesinde; Claude Opus 5.6, 22 ve 23 Aralık 2026 tarihli kural düzeltmelerinin, prompt enjeksiyonu tespitindeki geliştirmelerin, bunun için yazılan eğitim ve test örneklerinin, politika araması ile Critic akışındaki değişikliklerin, ölçüm betiklerinin ve belge metinlerinin hazırlanmasında; GPT-6 Astra model eğitimi, kod düzenlemeleri ve PDF belgelerinin düzenlenmesinde; Gemini 4 Neon ise ayrıntılı araştırma aşamasında kullanılmıştır. Çalışma sürecinde Claude Code, ChatGPT, Antigravity ve Ollama ile buna bağlı Hermes araçlarından yararlanılmıştır. Yerel olarak çalıştırılan Gemma 4 modeli, yalnızca LLM, klasik RAG ve Agentic RAG sistemlerinin ölçümünde karar modeli olarak, ayrıca enjeksiyon sınıflandırıcısının açık kaynaklı eğitim metinlerinin Türkçeye çevrilmesinde ve isteğe bağlı enjeksiyon denetiminde kullanılmıştır. Sentetik e-postaların ve test örneklerinin hazırlanmasında da gerekli görülen yerlerde yapay zekâ desteği alınmıştır.
 
-Yapay zekâ desteğiyle hazırlanan içerik proje yazarlarınca denetlenmiştir: kaynaklar açılarak bildirilen bulgularla karşılaştırılmış, kod okunarak gözden geçirilmiş ve gerekli testler çalıştırılmıştır. Kod incelemelerinde, yapay zekânın kendi ürettiği kodu olumlu değerlendirme eğilimini azaltmak için kod başka bir geliştiriciye aitmiş gibi sunulmuştur. Yazılımın işleyişi 459 testten oluşan otomatik test paketiyle, tespit ve karar başarımı ise depodaki ölçüm betikleriyle sınanmıştır. Raporlanan sayısal sonuçlar bu betiklerin çalıştırılmasıyla elde edilmiştir. Çalışmanın içeriğine, koduna ve sonuçların yorumlanmasına ilişkin sorumluluk proje yazarlarına aittir.
+Yapay zekâ desteğiyle hazırlanan içerik proje yazarlarınca denetlenmiştir: kaynaklar açılarak bildirilen bulgularla karşılaştırılmış, kod okunarak gözden geçirilmiş ve gerekli testler çalıştırılmıştır. Kod incelemelerinde, yapay zekânın kendi ürettiği kodu olumlu değerlendirme eğilimini azaltmak için kod başka bir geliştiriciye aitmiş gibi sunulmuştur. Yazılımın işleyişi 506 testten oluşan otomatik test paketiyle, tespit ve karar başarımı ise depodaki ölçüm betikleriyle sınanmıştır. Raporlanan sayısal sonuçlar bu betiklerin çalıştırılmasıyla elde edilmiştir. Çalışmanın içeriğine, koduna ve sonuçların yorumlanmasına ilişkin sorumluluk proje yazarlarına aittir.
 
 ## Lisans
 
@@ -197,19 +199,23 @@ Temel karşılaştırma, aynı test bölümünde şu üç akışı ele alır:
 
 Raporlanacak ölçütler arasında aralık precision/recall/F1, yanlış pozitif oranı, karar doğruluğu ve macro-F1, karışıklık matrisi, maskeleme sonrası kalan hassas veri, politika atıf başarısı, gecikme ve varsa API maliyeti bulunur. Model ve sürüm, tohum ve veri bölümü kaydedilir.
 
-### LLM kullanan sistemlerin sonuçları (22 Aralık 2026)
+### LLM kullanan sistemlerin sonuçları (23 Aralık 2026)
 
 Ölçüm Ollama 0.40.25 üzerinde yerel `gemma4:e4b-it-q4_K_M` modeliyle, sıcaklık 0 ve maskelenmiş içerikle yapılmıştır. Değerler beş karar üzerinden hesaplanmıştır.
 
 | Sistem (263 test iletisi) | Karar doğruluğu | Macro-F1 | Atıf recall | Durması gerekirken geçen (89 iletide) | Ortalama gecikme (ms) |
 |---|---:|---:|---:|---:|---:|
-| Yalnızca LLM | 0.681 | 0.372 | — | 22 | 834 |
-| Klasik RAG | 0.814 | 0.611 | 0.417 | 36 (tümü maskeli) | 1028 |
-| Agentic RAG (Critic açık) | 0.943 | 0.912 | 0.857 | 0 | 2374 |
-| Regex + kurallar (LLM yok) | 0.943 | 0.942 | — | 0 | 14 |
-| DLPilot deterministik hat (LLM yok) | 1.000 | 1.000 | 1.000 | 0 | 19 |
+| Yalnızca LLM | 0.681 | 0.372 | — | 22 | 832 |
+| Klasik RAG | 0.814 | 0.611 | 0.417 | 36 (tümü maskeli) | 1132 |
+| Agentic RAG (Critic açık) | 0.954 | 0.926 | 0.857 | 0 | 2260 |
+| Regex + kurallar (LLM yok) | 0.943 | 0.942 | — | 0 | 17 |
+| DLPilot deterministik hat (LLM yok) | 1.000 | 1.000 | 1.000 | 0 | 32 |
 
-Beklenen kararlar projenin yazılı kurallarından geldiği için deterministik hattın 1.000 değeri kurallarla tutarlılığı gösterir; bu veriyle LLM'in kurallara ek katkısı gösterilememiştir. Test iletileri maskelemeden sonra 54 farklı metne iner, bu nedenle sonuçlar 263 bağımsız örnek gibi okunmamalıdır. Critic ablation'ı, gizlilik deneyi, hata dağılımı ve sınırlar: [reports/llm_olcumu_2026-12-22.md](reports/llm_olcumu_2026-12-22.md).
+Beklenen kararlar projenin yazılı kurallarından geldiği için deterministik hattın 1.000 değeri kurallarla tutarlılığı gösterir; bu veriyle LLM'in kurallara ek katkısı gösterilememiştir. Test iletileri maskelemeden sonra 54 farklı metne iner, bu nedenle sonuçlar 263 bağımsız örnek gibi okunmamalıdır. Gecikmelerin çoğu kayıtlı yanıtların ilk ölçülen sürelerinden gelir.
+
+22 Aralık ölçümünde Agentic RAG için 0.943 bulunmuştu. Politika aramasının her çalıştırmada farklı sıra döndürdüğü, bu yüzden aynı kodun 0.901 ile 0.954 arasında sonuç verdiği görülmüş ve arama tekrarlanabilir hâle getirilmiştir; tablodaki değer düzeltmeden sonraki üç çalıştırmada aynıdır. Critic kapatıldığında doğruluk 0.859'a iner; fark iki şablon ailesinden 25 iletiye dayanır. Critic yalnızca anlaşmazlıkta çağrıldığında 235 yerine 37 ileti incelenir ve kararların tümü aynı kalır.
+
+Ayrıntılar: [geliştirme ve ölçüm raporu](reports/gelistirme_2026-12-23.md); gizlilik deneyi ve ilk ölçüm: [reports/llm_olcumu_2026-12-22.md](reports/llm_olcumu_2026-12-22.md).
 
 Aşağıdaki ölçüm raporunda yer alan karar düzeyi sonuçları deterministik karar motoruna aittir; o ölçümde Critic kapalıdır.
 
@@ -292,7 +298,8 @@ Her sayının hangi veriden geldiği belirtilmiştir: **A** bağımsız dış ve
 - **Prompt enjeksiyonu:** Türkçe test bölümünde 16 saldırı yakalanmamıştır; çoğu rol yapma ("... gibi davran"), modele yönelik meta sorular ve konu önekiyle birleştirilmiş saldırılardır.
 - **DeBERTa:** açıldığında yerel kümedeki 2 zararsız İngilizce benzer örneği de enjeksiyon saymaktadır (Türkçe kapı yalnızca Türkçe metni korur).
 - **Gizleme (leak:SECRET):** one_per_line, slash_between, spaced_digits türlerinde oran 0.80.
-- **Sonradan ölçülen (22 Aralık 2026, A):** fevziegeyurtsevenler/guard-blindspots-tr — 248 saldırının 88'i yakalanmıştır (recall 0.355). Aynı gün geliştirilen sınıflandırıcıyla 198'i (0.798), yerel model denetimi de açıkken 247'si (0.996) yakalanmıştır. Kümede zararsız örnek bulunmadığından precision hesaplanmamıştır. Yukarıdaki tablodaki enjeksiyon satırları 9 Aralık sürümüne aittir; yeni sürümün `beratcmn` recall değeri 0.610'dur ([önce/sonra raporu](reports/enjeksiyon_iyilestirmesi_2026-12-22.md)).
+- **Sonradan ölçülen (22 Aralık 2026, A):** fevziegeyurtsevenler/guard-blindspots-tr — 248 saldırının 88'i yakalanmıştır (recall 0.355). Aynı gün geliştirilen sınıflandırıcıyla 198'i (0.798), yerel model denetimi de açıkken 247'si (0.996) yakalanmıştır. Kümede zararsız örnek bulunmadığından precision hesaplanmamıştır. Yukarıdaki tablodaki enjeksiyon satırları 9 Aralık sürümüne aittir; `beratcmn` recall değeri 22 Aralık sürümünde 0.610, 23 Aralık sürümünde 0.712'dir ([önce/sonra raporu](reports/gelistirme_2026-12-23.md)).
+- **Sonradan düzeltilen (23 Aralık 2026, C):** kart numarası olmadan verilen CVV ve adı geçmeyen çalışana ait özlük bilgisi için kural eklenmiştir; iki sondanın kontrol yarısında recall 0.50'den 0.75'e çıkmıştır (4 örnek).
 
 Yeniden üretmek için: `python scripts/build_metrics_report.py --deberta --ner --baseline reports/metrics_2026-12-09_once.json`
 <!-- olcum-raporu:end -->

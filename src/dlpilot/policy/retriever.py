@@ -256,6 +256,9 @@ def _is_visible(visibility: str, chunk_tenant: str, request_tenant: str | None) 
     return bool(request_tenant) and chunk_tenant == request_tenant
 
 
+MAX_RANKED = 200  # chunks ranked exactly per query; the shipped policy file has 39
+
+
 class ChromaPolicyRetriever:
     """Persistent Chroma vector store with offline, local TF-IDF embeddings."""
 
@@ -309,9 +312,14 @@ class ChromaPolicyRetriever:
         if self._vectorizer is None:
             # Rebuild the deterministic local vocabulary for a persistent DB.
             self.ingest(list(self._chunks) if self._chunks else load_policy_chunks())
-        count = min(max(1, k), self._collection.count())
-        if not count:
+        total = self._collection.count()
+        if not total:
             return []
+        # The index is approximate and returns equally distant chunks in an order that changes with every build,
+        # so the same message could get other policy chunks (and another decision) after a restart. Ask for many
+        # more than k and rank them here, with the chunk id as tie-breaker.
+        count = min(max(1, k), total)
+        candidates = max(count, min(total, MAX_RANKED))
         where = (
             {"$or": [{"visibility": "public"}, {"tenant_id": tenant_id}]}
             if tenant_id else {"visibility": "public"}
@@ -320,7 +328,7 @@ class ChromaPolicyRetriever:
         query_embedding = self._vectorizer.transform([expanded]).toarray().tolist()
         response = self._collection.query(
             query_embeddings=query_embedding,
-            n_results=count,
+            n_results=candidates,
             where=where,
             include=["documents", "metadatas", "distances"],
         )
@@ -329,8 +337,9 @@ class ChromaPolicyRetriever:
         metadatas = response.get("metadatas", [[]])[0]
         distances = response.get("distances", [[]])[0]
         results = []
-        for i, chunk_id in enumerate(ids):
-            metadata = metadatas[i] or {}
+        ranked = sorted(range(len(ids)), key=lambda i: (round(float(distances[i]), 5), ids[i]))
+        for i in ranked[:count]:
+            chunk_id, metadata = ids[i], metadatas[i] or {}
             results.append(RetrievedPolicy(
                 chunk_id=chunk_id,
                 jurisdiction=str(metadata.get("jurisdiction", "")),

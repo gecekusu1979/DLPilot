@@ -494,12 +494,12 @@ def evaluate_llm_baselines(test_events, model: LeakCountingModel, retriever,
 
 def evaluate_agentic(test_events, model, retriever, content_mode,
                      use_critic=True, use_context_risk=True, faithfulness=None,
-                     faithfulness_limit=0):
+                     faithfulness_limit=0, critic_mode="always"):
     model.masker = model.masker or PresidioMasker()
     orchestrator = AgenticOrchestrator(
         model=model, retriever=retriever, masker=model.masker,
         use_critic=use_critic, use_context_risk=use_context_risk,
-        mask_before_model=(content_mode == "masked"),
+        mask_before_model=(content_mode == "masked"), critic_mode=critic_mode,
     )
     recorder = None
     if orchestrator.critic_agent is not None:
@@ -551,6 +551,7 @@ def evaluate_agentic(test_events, model, retriever, content_mode,
     extra = {
         "cost": cost_metrics(responses_per_event),
         "critic_enabled": use_critic,
+        "critic_mode": critic_mode if use_critic else None,
         "context_risk_enabled": use_context_risk,
         "early_stop_count": early_stops,
         "early_stop_rate": early_stops / len(test_events) if test_events else 0.0,
@@ -772,7 +773,8 @@ def main():
     parser.add_argument("--output", type=Path, default=DATA / "week5_results.json")
     parser.add_argument("--content-mode", choices=("masked", "raw"), default="masked")
     parser.add_argument("--ablations", action="store_true",
-                        help="Also evaluate Agentic RAG without Critic and without Context-Risk.")
+                        help="Also evaluate Agentic RAG without Critic, with the Critic only on disagreement, "
+                             "and without Context-Risk.")
     parser.add_argument("--privacy-paradox", action="store_true",
                         help="Run Agentic RAG for local/cloud × raw/masked prompts.")
     parser.add_argument("--privacy-sample", type=int, default=50)
@@ -919,14 +921,15 @@ def main():
 
             if args.ablations:
                 ablations = {}
-                for key, critic, context_risk in (
-                    ("without_critic", False, True),
-                    ("without_context_risk", True, False),
+                for key, critic, context_risk, critic_mode in (
+                    ("without_critic", False, True, "always"),
+                    ("critic_on_disagreement", True, True, "on_disagreement"),
+                    ("without_context_risk", True, False, "always"),
                 ):
                     model.reset()
                     ablations[key] = evaluate_agentic(
                         test_events, model, retriever, args.content_mode,
-                        use_critic=critic, use_context_risk=context_risk,
+                        use_critic=critic, use_context_risk=context_risk, critic_mode=critic_mode,
                     )
                 report["ablations"] = ablations
                 full = report["systems"]["Agentic RAG"]["event_decisions"]

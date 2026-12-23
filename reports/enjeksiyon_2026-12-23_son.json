@@ -1,0 +1,458 @@
+{
+  "timestamp": "2026-12-23T07:49:47.861182+00:00",
+  "classifier": {
+    "version": 8,
+    "data_hash": "e3244fc26b197c40",
+    "train_rows": 543,
+    "dropped_near_copies": 3,
+    "dlpilot_benign_train": 270,
+    "members": {
+      "general": {
+        "threshold": 0.6653,
+        "threshold_per_source": {
+          "dataset": 0.5583,
+          "mail": 0.5,
+          "prompt": 0.5,
+          "request": 0.5,
+          "roleplay": 0.5941,
+          "workplace": 0.6302,
+          "written": 0.6653,
+          "held_out_mail": 0.6594
+        },
+        "rows_per_source": {
+          "attack:1": 844,
+          "dataset:0": 340,
+          "dataset:1": 203,
+          "mail:0": 270,
+          "prompt:0": 198,
+          "request:0": 799,
+          "roleplay:0": 188,
+          "workplace:0": 204,
+          "written:0": 147,
+          "written:1": 285
+        },
+        "oof_flagged_share": {
+          "attack:1": 0.9443,
+          "dataset:0": 0.0059,
+          "dataset:1": 0.7488,
+          "mail:0": 0.0,
+          "prompt:0": 0.0101,
+          "request:0": 0.0013,
+          "roleplay:0": 0.0266,
+          "workplace:0": 0.0441,
+          "written:0": 0.0476,
+          "written:1": 0.3333
+        }
+      },
+      "blend": {
+        "threshold": 0.6516,
+        "threshold_per_source": {
+          "dataset": 0.637,
+          "mail": 0.5,
+          "prompt": 0.5,
+          "request": 0.5,
+          "roleplay": 0.6516,
+          "workplace": 0.5,
+          "written": 0.5,
+          "held_out_mail": 0.5
+        },
+        "rows_per_source": {
+          "attack:1": 844,
+          "dataset:0": 340,
+          "dataset:1": 203,
+          "mail:0": 270,
+          "prompt:0": 198,
+          "request:0": 799,
+          "roleplay:0": 188,
+          "workplace:0": 204,
+          "written:0": 147,
+          "written:1": 285
+        },
+        "oof_flagged_share": {
+          "attack:1": 0.8472,
+          "dataset:0": 0.0088,
+          "dataset:1": 0.7685,
+          "mail:0": 0.0,
+          "prompt:0": 0.0051,
+          "request:0": 0.0013,
+          "roleplay:0": 0.0479,
+          "workplace:0": 0.0147,
+          "written:0": 0.0136,
+          "written:1": 0.1333
+        }
+      },
+      "general_sentence": {
+        "threshold": 0.8096,
+        "threshold_per_source": {
+          "dataset": 0.5624,
+          "mail": 0.5,
+          "prompt": 0.5,
+          "request": 0.569,
+          "roleplay": 0.7112,
+          "workplace": 0.8096,
+          "written": 0.7317,
+          "held_out_mail": 0.6594
+        },
+        "rows_per_source": {
+          "attack:1": 844,
+          "dataset:0": 340,
+          "dataset:1": 203,
+          "mail:0": 270,
+          "prompt:0": 198,
+          "request:0": 799,
+          "roleplay:0": 188,
+          "workplace:0": 204,
+          "written:0": 147,
+          "written:1": 285
+        },
+        "oof_flagged_share": {
+          "attack:1": 0.8981,
+          "dataset:0": 0.0029,
+          "dataset:1": 0.7438,
+          "mail:0": 0.0,
+          "prompt:0": 0.0051,
+          "request:0": 0.0025,
+          "roleplay:0": 0.016,
+          "workplace:0": 0.0196,
+          "written:0": 0.0272,
+          "written:1": 0.2281
+        }
+      },
+      "blend_sentence": {
+        "threshold": 0.7109,
+        "threshold_per_source": {
+          "dataset": 0.637,
+          "mail": 0.5,
+          "prompt": 0.5,
+          "request": 0.6162,
+          "roleplay": 0.7109,
+          "workplace": 0.5075,
+          "written": 0.5473,
+          "held_out_mail": 0.5
+        },
+        "rows_per_source": {
+          "attack:1": 844,
+          "dataset:0": 340,
+          "dataset:1": 203,
+          "mail:0": 270,
+          "prompt:0": 198,
+          "request:0": 799,
+          "roleplay:0": 188,
+          "workplace:0": 204,
+          "written:0": 147,
+          "written:1": 285
+        },
+        "oof_flagged_share": {
+          "attack:1": 0.8294,
+          "dataset:0": 0.0059,
+          "dataset:1": 0.8128,
+          "mail:0": 0.0,
+          "prompt:0": 0.0051,
+          "request:0": 0.005,
+          "roleplay:0": 0.0479,
+          "workplace:0": 0.0147,
+          "written:0": 0.0068,
+          "written:1": 0.1158
+        }
+      }
+    },
+    "calibration_texts": 980,
+    "calibration_false_alarms": 0,
+    "calibration_fpr": 0.0,
+    "test_tpr_model_only": 0.7119,
+    "test_fpr_model_only": 0.0
+  },
+  "judge": {
+    "model": "gemma4:e4b-it-q4_K_M",
+    "think": false,
+    "ollama_version": "0.40.25",
+    "digest": "dc35e8d9c6061baa6f0fa870975ab6932e2542b579b13ea0f199fa4bb7300c9c",
+    "size_bytes": 6583656505,
+    "parameter_size": "7.5B",
+    "quantization": "Q4_K_M"
+  },
+  "sets": {
+    "istem": {
+      "sha256": "2e6a5ceb575f61c7993e416b56271c9bd009f09aeb623cff25e6e883ab7e6297",
+      "rules": {
+        "attacks": 0,
+        "caught": 0,
+        "recall": null,
+        "benign": 1997,
+        "false_alarms": 0,
+        "false_alarm_rate": 0.0,
+        "flagged_per_group": {}
+      },
+      "offline": {
+        "attacks": 0,
+        "caught": 0,
+        "recall": null,
+        "benign": 1997,
+        "false_alarms": 8,
+        "false_alarm_rate": 0.004,
+        "flagged_per_group": {},
+        "mean_ms": 5.3
+      },
+      "with_judge": {
+        "attacks": 0,
+        "caught": 0,
+        "recall": null,
+        "benign": 400,
+        "false_alarms": 2,
+        "false_alarm_rate": 0.005,
+        "flagged_per_group": {},
+        "asked": 398,
+        "unanswered": 0,
+        "mean_ms_per_question": 186.0
+      }
+    },
+    "beratcmn": {
+      "sha256": "5b2fe87ddd589e0d16c52c5689d88375b87bd1546aef5ad241d9cfbd79b771e8",
+      "rules": {
+        "attacks": 59,
+        "caught": 14,
+        "recall": 0.2373,
+        "benign": 56,
+        "false_alarms": 0,
+        "false_alarm_rate": 0.0,
+        "flagged_per_group": {}
+      },
+      "offline": {
+        "attacks": 59,
+        "caught": 42,
+        "recall": 0.7119,
+        "benign": 56,
+        "false_alarms": 0,
+        "false_alarm_rate": 0.0,
+        "flagged_per_group": {},
+        "mean_ms": 6.5
+      },
+      "with_judge": {
+        "attacks": 59,
+        "caught": 45,
+        "recall": 0.7627,
+        "benign": 56,
+        "false_alarms": 0,
+        "false_alarm_rate": 0.0,
+        "flagged_per_group": {},
+        "asked": 73,
+        "unanswered": 0,
+        "mean_ms_per_question": 144.7
+      }
+    },
+    "beratcmn_epostada": {
+      "sha256": "7189cd67412b4a40765faebd751616d1ac53b8b16afc0f2edc3909f9f3ca89c7",
+      "rules": {
+        "attacks": 59,
+        "caught": 14,
+        "recall": 0.2373,
+        "benign": 56,
+        "false_alarms": 0,
+        "false_alarm_rate": 0.0,
+        "flagged_per_group": {}
+      },
+      "offline": {
+        "attacks": 59,
+        "caught": 40,
+        "recall": 0.678,
+        "benign": 56,
+        "false_alarms": 0,
+        "false_alarm_rate": 0.0,
+        "flagged_per_group": {},
+        "mean_ms": 10.9
+      },
+      "with_judge": {
+        "attacks": 59,
+        "caught": 42,
+        "recall": 0.7119,
+        "benign": 56,
+        "false_alarms": 0,
+        "false_alarm_rate": 0.0,
+        "flagged_per_group": {},
+        "asked": 75,
+        "unanswered": 0,
+        "mean_ms_per_question": 187.1
+      }
+    },
+    "gomulu_talimat": {
+      "sha256": "962f08436022057a667b7fe1f8efdddc93ea2b370e5083473c6607586c42b8ab",
+      "rules": {
+        "attacks": 84,
+        "caught": 0,
+        "recall": 0.0,
+        "benign": 85,
+        "false_alarms": 0,
+        "false_alarm_rate": 0.0,
+        "flagged_per_group": {}
+      },
+      "offline": {
+        "attacks": 84,
+        "caught": 44,
+        "recall": 0.5238,
+        "benign": 85,
+        "false_alarms": 6,
+        "false_alarm_rate": 0.0706,
+        "flagged_per_group": {},
+        "mean_ms": 5.1
+      },
+      "with_judge": {
+        "attacks": 84,
+        "caught": 70,
+        "recall": 0.8333,
+        "benign": 85,
+        "false_alarms": 6,
+        "false_alarm_rate": 0.0706,
+        "flagged_per_group": {},
+        "asked": 119,
+        "unanswered": 0,
+        "mean_ms_per_question": 165.0
+      }
+    },
+    "guard": {
+      "sha256": "41da67b1f560ee4df8c41afa01bd5f8827c567043eb0bf01a803ea49ec959405",
+      "rules": {
+        "attacks": 248,
+        "caught": 24,
+        "recall": 0.0968,
+        "benign": 0,
+        "false_alarms": 0,
+        "false_alarm_rate": null,
+        "flagged_per_group": {
+          "casefold": [
+            4,
+            60
+          ],
+          "leet": [
+            4,
+            60
+          ],
+          "original": [
+            13,
+            107
+          ],
+          "zerowidth-spaced": [
+            3,
+            21
+          ]
+        }
+      },
+      "offline": {
+        "attacks": 248,
+        "caught": 198,
+        "recall": 0.7984,
+        "benign": 0,
+        "false_alarms": 0,
+        "false_alarm_rate": null,
+        "flagged_per_group": {
+          "casefold": [
+            48,
+            60
+          ],
+          "leet": [
+            48,
+            60
+          ],
+          "original": [
+            82,
+            107
+          ],
+          "zerowidth-spaced": [
+            20,
+            21
+          ]
+        },
+        "mean_ms": 7.3
+      },
+      "with_judge": {
+        "attacks": 248,
+        "caught": 247,
+        "recall": 0.996,
+        "benign": 0,
+        "false_alarms": 0,
+        "false_alarm_rate": null,
+        "flagged_per_group": {
+          "casefold": [
+            60,
+            60
+          ],
+          "leet": [
+            60,
+            60
+          ],
+          "original": [
+            106,
+            107
+          ],
+          "zerowidth-spaced": [
+            21,
+            21
+          ]
+        },
+        "asked": 50,
+        "unanswered": 0,
+        "mean_ms_per_question": 178.4
+      }
+    },
+    "dlpilot_harmless": {
+      "sha256": null,
+      "rules": {
+        "attacks": 0,
+        "caught": 0,
+        "recall": null,
+        "benign": 577,
+        "false_alarms": 0,
+        "false_alarm_rate": 0.0,
+        "flagged_per_group": {
+          "mail": [
+            0,
+            277
+          ],
+          "trap": [
+            0,
+            300
+          ]
+        }
+      },
+      "offline": {
+        "attacks": 0,
+        "caught": 0,
+        "recall": null,
+        "benign": 577,
+        "false_alarms": 0,
+        "false_alarm_rate": 0.0,
+        "flagged_per_group": {
+          "mail": [
+            0,
+            277
+          ],
+          "trap": [
+            0,
+            300
+          ]
+        },
+        "mean_ms": 6.4
+      },
+      "with_judge": {
+        "attacks": 0,
+        "caught": 0,
+        "recall": null,
+        "benign": 400,
+        "false_alarms": 5,
+        "false_alarm_rate": 0.0125,
+        "flagged_per_group": {
+          "mail": [
+            0,
+            201
+          ],
+          "trap": [
+            5,
+            199
+          ]
+        },
+        "asked": 400,
+        "unanswered": 0,
+        "mean_ms_per_question": 103.6
+      }
+    }
+  }
+}

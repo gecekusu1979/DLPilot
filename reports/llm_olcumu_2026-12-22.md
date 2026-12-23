@@ -10,6 +10,8 @@ Bu rapor; yalnızca LLM, klasik RAG ve Agentic RAG sistemlerinin karşılaştır
 - Maskeleme, modele ulaşan hassas değerleri 48/48'den 0/48'e indirmiş ve 50 iletilik örneklemde doğruluğu düşürmemiştir.
 - `guard-blindspots-tr` kümesindeki 248 saldırının yalnızca 88'i yakalanmıştır (recall 0,355). Aynı gün yapılan geliştirmeden sonraki sonuç [ayrı rapordadır](enjeksiyon_iyilestirmesi_2026-12-22.md).
 
+> **23 Aralık 2026 notu.** Politika aramasının eşit uzaklıktaki maddeleri her çalıştırmada farklı sırada döndürdüğü sonradan görülmüştür. Bu rapordaki klasik RAG ve Agentic RAG değerleri ile Critic deneyi tek çalıştırmadan gelir ve bu değişkenliği taşır: aynı kod dört çalıştırmada 0,901 ile 0,954 arasında doğruluk vermiştir. Düzeltmeden sonraki tekrarlanabilir değerler [23 Aralık raporundadır](gelistirme_2026-12-23.md): Agentic RAG 0,954, Critic kapalı 0,859. Aşağıdaki metin ilk ölçümün kaydı olarak değiştirilmemiştir.
+
 ## Ölçüm ayarları
 
 | Ayar | Değer |

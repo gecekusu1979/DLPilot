@@ -4,10 +4,10 @@
 
 ### Ölçüm ve final raporu
 - [ ] 12. Ragas Faithfulness ölçümü (`evaluate_week5.py`, isteğe bağlı) ve bulut modeliyle karşılaştırma yapılmadı; diğer LLM ölçümleri 22 Aralık 2026'da tamamlandı (51. madde)
-- [ ] 45. Ekip dışından kişilerce yazılmış 40–50 e-postalık bağımsız test kümesi hazırlanacak; iki etiketleyici ve Cohen kappa raporlanacak
+- [ ] 45. Ekip dışından kişilerce yazılmış 50 e-postalık bağımsız test kümesi toplanacak; iki etiketleyici ve Cohen kappa raporlanacak. Yazma formu, etiketleme formları, kappa hesabı ve aktarma hazır: `scripts/bagimsiz_test.py`. Critic'in varsayılan kipi (`always` / `on_disagreement`) ve LLM'in kurallara katkısı bu kümeyle değerlendirilecek
 - [ ] 21. Bağımsız etiket uyumu: kör etiketleme paketi hazır (`data/label_review/blind/`). Etiketlemeyi yapacak üçüncü kişiye `etiket_formu.csv` ve `YONERGE.md` verilecek, sonuç `python scripts/build_blind_packet.py --score <dosya>` ile ölçülecek
 - [ ] 42. A grubu (bağımsız dış veri) genişletilecek: BTX24 sentetik olduğundan gerçek, etiketli Türkçe kurumsal e-posta örneklemi toplanacak; toplu iletişim listesi kuralının yanlış alarm oranı da bu örneklemde ölçülecek
-- [ ] 41. Ölçüm raporundaki zayıflıklar: numarasız kurum adresleri ("X Üniversitesi Y İlçe İl"), bağlamsız tek ad, kart numarası olmadan CVV/SKT, kişi adı geçmeyen özlük verisi, bağlam kelimesi olmadan plaka (bkz. `reports/olcum_raporu_2026-12-09.md`)
+- [ ] 41. Ölçüm raporundaki zayıflıklar: numarasız kurum adresleri ("X Üniversitesi Y İlçe İl"), bağlamsız tek ad, bağlam kelimesi olmadan plaka (bkz. `reports/olcum_raporu_2026-12-09.md`)
 - [ ] 47. Final raporu 12 ve 46. maddelerin sonuçlarıyla güncellendi (2026-12-22); ekip dışı e-posta kümesinin (45) sonucu geldiğinde eklenecek
 
 ### Belgeler ve depo düzeni
@@ -15,8 +15,8 @@
 - [ ] 49. Yinelenen belgeler (kök dizindeki literatür PDF'si, Hafta-2 kopyaları) tek belge klasöründe toplanacak
 
 ### Tespit ve sınıflandırma
-- [ ] 37. Prompt enjeksiyonu: `beratcmn` test bölümünde 23/59 saldırı yakalanmamaktadır; çoğu rol yapma ve modele yönelik meta sorulardır. E-postaya gömülmüş gerçek Türkçe saldırılar toplanıp ölçülecek. `guard-blindspots-tr` kümesinden eğitime örnek eklenirse kümenin bağımsız ölçüm için kullanılamayacağı unutulmamalıdır
-- [ ] 38. Enjeksiyon sınıflandırıcısının e-postalardaki yanlış pozitif oranı gerçek kullanımda ölçülecek (sentetik 980 zararsız metinde 0, 1.997 sıradan istemde 3); isteğe bağlı yerel model denetiminin yanlış pozitif oranı da aynı örneklemde ölçülecek (tuzak metinlerde 5/199)
+- [ ] 37. Prompt enjeksiyonu: `beratcmn` test bölümünde 17/59, e-postaya gömülü talimatlarda 40/84 saldırı yakalanmamaktadır (yerel model denetimiyle 14/84). E-postaya gömülmüş gerçek Türkçe saldırılar toplanıp ölçülecek. `guard-blindspots-tr` sonucu 23 Aralık'ta bir tasarım kararını etkilediği için yeni bir mühürlü küme gerekir
+- [ ] 38. Enjeksiyon sınıflandırıcısının e-postalardaki yanlış pozitif oranı gerçek kullanımda ölçülecek (sentetik 980 zararsız metinde 0, 1.997 sıradan istemde 8, saldırıya benzetilmiş 85 metinde 6); isteğe bağlı yerel model denetiminin yanlış pozitif oranı da aynı örneklemde ölçülecek (tuzak metinlerde 5/199)
 - [ ] 43. Türkçe şifre/anahtar kuralı (`generic-credential-tr`) dış testte recall 0,69 (precision için dar tutulmuştur); kaçan örneklere göre genişletilecek
 - [ ] 44. DeBERTa açıkken yerel kümedeki 2 zararsız İngilizce benzer örnek de enjeksiyon sayılmaktadır (İngilizce metinde kapı yoktur)
 - [ ] 32. CPU modeli sentetik test bölümünde %100 doğruluk vermiştir; bu değer kurallarla tutarlılığı gösterir. Dış Türkçe e-postada ölçülecek (aşırı uyum riski)
@@ -34,6 +34,7 @@
 - [ ] 35. TCK md. 239 (ticari sır) mevzuat.gov.tr'den teyit edilip TTK-55 özetine eklenecek
 
 ## Bitti
+- [x] 53. Politika araması tekrarlanabilir hâle getirildi (Agentic RAG doğruluğu 0,901–0,954 arasında değişirken üç çalıştırmada 0,954); `DLPILOT_CRITIC_MODE=on_disagreement` ile Critic 235 yerine 37 ileti inceler, kararlar aynı kalır; enjeksiyon sınıflandırıcısı metni cümle cümle de okur (`beratcmn` 36/59 → 42/59, e-posta içinde 21/59 → 40/59, sıradan istemde yanlış alarm 3 → 8); kart numarası olmadan CVV ve adı geçmeyen çalışana ait özlük bilgisi tanınır; bağımsız test aracı eklendi. Rapor: `reports/gelistirme_2026-12-23.md`; 459 → 506 test (2026-12-23)
 - [x] 52. Prompt enjeksiyonu yakalama oranı artırıldı: gizlenmiş yazımın çözülmesi, genişletilmiş eğitim verisi, iki üyeli sınıflandırıcı ve isteğe bağlı yerel model denetimi. `guard-blindspots-tr` 88/248 → 198/248, yerel modelle 247/248; 1.997 sıradan istemde yanlış alarm 78 → 3; `beratcmn` test recall 0,729 → 0,610. Rapor: `reports/enjeksiyon_iyilestirmesi_2026-12-22.md`; 427 → 459 test (2026-12-22)
 - [x] 48. Görev dağılımında arayüz çalışmaları yazar adlarıyla belirtildi, kod incelemesinin karşılıklı yapıldığı yazıldı (2026-12-22)
 - [x] 10. Berkay Kaya'nın e-posta adresi bütün belgelerde `berkyky@gmail.com` olarak birleştirildi (2026-12-22)
