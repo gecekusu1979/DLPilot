@@ -17,7 +17,15 @@ DLPilot, Türkçe kurumsal e-postalarda hassas veri sızıntısı riskini azaltm
 - [Veri ve test planı](DLPilot_Teslim/DLPilot_Veri_ve_Test_Plani.docx)
 - [DLPilot içerik işleme akışı (JPG)](DLPilot_Teslim/Sekiller/DLPilot_Islem_Akisi.jpg)
 - [Değerlendirme düzeneği (JPG)](DLPilot_Teslim/Sekiller/DLPilot_Degerlendirme_Duzenegi.jpg)
-- [Ölçüm raporu (9 Aralık 2026)](reports/olcum_raporu_2026-12-09.md)
+- [Raporun PDF biçimi](Hüseyin_Ayhan_2526006063_Literatür.pdf)
+- [Ayrıntılı kullanım kılavuzu](KULLANIM.md)
+- [Mimari belgesi](ARCHITECTURE.md)
+- [Yapılacaklar ve tamamlanan işler](TODO.md)
+- [Tespit ölçüm raporu (9 Aralık 2026)](reports/olcum_raporu_2026-12-09.md)
+- [Kural iyileştirmesi raporu (22 Aralık 2026)](reports/kural_iyilestirmesi_2026-12-22.md)
+- [LLM ölçüm raporu (22 Aralık 2026)](reports/llm_olcumu_2026-12-22.md)
+- [Prompt enjeksiyonu raporu (22 Aralık 2026)](reports/enjeksiyon_iyilestirmesi_2026-12-22.md)
+- [Geliştirme ve ölçüm raporu (23 Aralık 2026)](reports/gelistirme_2026-12-23.md)
 - [Etiketleme notu](data/label_review/ETIKET_NOTU.md)
 
 ## Sistem akışı
@@ -38,7 +46,7 @@ flowchart TD
   Core --> Privacy["Yerel tespit ve maskeleme"]
   Privacy --> Risk["Bağlam riski"]
   Privacy --> Evidence["Yerel politika araması"]
-  Risk --> Gate{"Canary, secret veya enjeksiyon?"}
+  Risk --> Gate{"Kanarya, gizli anahtar veya enjeksiyon?"}
   Evidence --> Gate
   Gate -->|"Evet: model çağrısını atla"| Review["Engelle + analist incelemesi"]
   Gate -->|"Hayır"| Decision["PolicyDecisionAgent"]
@@ -46,8 +54,8 @@ flowchart TD
   Risk --> Decision
   Decision --> Provider["Ollama / CPU / bulut modeli"]
   Provider --> Critic["İsteğe bağlı CriticAgent"]
-  Critic --> Floors["Grounding ve deterministik politika tabanları"]
-  Provider -. "critic kapalı" .-> Floors
+  Critic --> Floors["Dayanak denetimi ve deterministik politika tabanları"]
+  Provider -. "Critic kapalı veya gerekmiyor" .-> Floors
   Floors --> Result["Son karar"]
   Result --> Audit["Maskeli JSONL denetim kaydı"]
   Result --> Review["UI / API yanıtı ve analist incelemesi"]
@@ -57,10 +65,10 @@ flowchart TD
 2. TCKN, TR IBAN, kart numarası, e-posta/telefon ve gizli anahtar örüntülerini yerelde arar; desteklenen değerleri doğrular ve bulguları maskeleyebilir.
 3. Prompt enjeksiyonu ve bağlam risklerini değerlendirir.
 4. Kamuya açık KVKK/GDPR parçalarını ve örnek proje politikasını yerel politika deposunda arar.
-5. Karar modelini ve Critic aşamasını çalıştırır; şema, atıf ve deterministik politika tabanlarını doğrular.
-6. İzin ver, maskele veya engelle önerisi üretir. Riskli ve belirsiz durumlar insan incelemesine yönlendirilir.
+5. Karar modelini ve açıksa Critic aşamasını çalıştırır; şema, atıf ve deterministik politika tabanlarını doğrular.
+6. Beş karardan birini üretir: izin ver, maskele, karantinaya al, engelle veya insana yükselt. MVP ölçümünde son üçü tek "engelle" kararında birleştirilir. Riskli ve belirsiz durumlar insan incelemesine yönlendirilir.
 
-Karar tabanlarına giren diğer sinyaller: kart CVV/son kullanma tarihi, toplu kişisel veri (aynı türden 10 veya daha fazla farklı TCKN, TR IBAN ya da kart numarası), kurum dışına giden toplu iletişim bilgisi (10 veya daha fazla farklı e-posta adresi, telefon ya da kişi adı), kişiye bağlı çalışan özlük verisi, proje kod adları ve içsel bilgi, belge gizlilik etiketi, açılamayan (şifreli) ek, kanarya kayıtlar; isteğe bağlı olarak zamana yayılan sızıntı (drip) ve gönderen risk seviyesi. Ayrıntılar KULLANIM.md bölüm 12'de.
+Karar tabanlarına giren diğer sinyaller: kart CVV/son kullanma tarihi, toplu kişisel veri (aynı türden 10 veya daha fazla farklı TCKN, TR IBAN ya da kart numarası), kurum dışına giden toplu iletişim bilgisi (10 veya daha fazla farklı e-posta adresi, telefon ya da kişi adı), kişiye bağlı çalışan özlük verisi, proje kod adları ve içsel bilgi, belge gizlilik etiketi, açılamayan (şifreli) ek, kanarya kayıtlar; isteğe bağlı olarak zamana yayılan sızıntı (drip) ve gönderen risk seviyesi. Ayrıntılar [KULLANIM.md](KULLANIM.md) bölüm 12'dedir.
 
 Agentic RAG akışı model çağrısından önce maskeleme yapacak biçimde tasarlanmıştır. E-posta gövdesi güvenilmeyen veri olarak ele alınır ve modelin araç erişimi kapalıdır. Prompt enjeksiyonu (`DLP-5`) veya etkin gizli anahtar (`DLP-4`) yerelde saptandığında model çağrısı atlanır (`early_stop_on_high_risk=True`), gönderim `block` ile durdurulur ve `pending_analyst` olarak insan incelemesine alınır.
 
@@ -68,15 +76,15 @@ Agentic RAG akışı model çağrısından önce maskeleme yapacak biçimde tasa
 
 ### MVP ve ölçüm bileşenleri
 
-MVP, Türkçe e-posta metnini ve üç kararı (izin ver, maskele, engelle) kapsar. Aşağıdaki bileşenler bu akışta veya akışın ölçümünde kullanılır.
+MVP, Türkçe e-posta metnini ve üç kararı (izin ver, maskele, engelle) kapsar. Yolu kısaltılmış dosyalar `src/dlpilot/` altındadır. Aşağıdaki bileşenler bu akışta veya akışın ölçümünde kullanılır.
 
 - **Erken durdurma:** `src/dlpilot/agents/orchestrator.py` — prompt enjeksiyonu veya etkin gizli anahtar saptandığında model çağrısı yapılmaz; ileti engellenir ve analist kuyruğuna alınır.
 - **Ayraçlı ve bölünmüş numara tespiti:** `src/dlpilot/validators/checks.py`, `regex_dlp.py`, `masker.py` — tireli, boşluklu, noktalı ve satır sonunda bölünmüş TCKN, TR IBAN ve kart numaralarını doğrular ve maskeler.
 - **Türkçe ad tespiti:** `src/dlpilot/privacy/turkish_names.py` — ekleri dikkate alan ad/soyad sözlüğü; isteğe bağlı BERTurk NER (`DLPILOT_TR_NER_MODEL`).
 - **Bağlam ve güven kademesi:** `src/dlpilot/privacy/context.py` — 300 karakterlik anahtar kelime penceresi, yüksek/orta güven; VKN, MERSİS, pasaport ve plaka (`turkish_kvkk.py`).
-- **Gizli anahtar kuralları:** `src/dlpilot/privacy/gitleaks_rules.py` ve `rules/gitleaks.toml` (gitleaks, MIT, 216 kural), kurum izin listesi (`DLPILOT_SECRET_ALLOWLIST`), CLI `--sarif`.
-- **Ek tespit türleri:** `privacy/card_details.py` (kart numarası olmadan da CVV/SKT), `privacy/employee_records.py` (adı geçen veya belirli bir çalışana ait özlük verisi), `privacy/business_secrets.py` (`data/project_codenames.txt`, içsel bilgi sözlüğü; SPK-106/107 ve TTK-55 özetleri).
-- **Toplu veri eşiği:** `agents/context_risk.py` — aynı türden 10 veya daha fazla farklı TCKN, TR IBAN ya da kart numarası (`DLPILOT_BULK_THRESHOLD`); dış alıcıya giden iletide 10 veya daha fazla farklı e-posta adresi, telefon ya da kişi adı analist incelemesine gider (`DLPILOT_BULK_CONTACT_THRESHOLD`).
+- **Gizli anahtar kuralları:** `src/dlpilot/privacy/gitleaks_rules.py` ve `privacy/rules/gitleaks.toml` (gitleaks, MIT, 216 kural), kurum izin listesi (`DLPILOT_SECRET_ALLOWLIST`), CLI `--sarif`.
+- **Ek tespit türleri:** `privacy/card_details.py` (kart numarası olmadan da CVV/SKT), `privacy/employee_records.py` (adı geçen ya da adı yazılmamış belirli bir çalışana ait özlük verisi), `privacy/business_secrets.py` (`data/project_codenames.txt`, içsel bilgi sözlüğü; SPK-106/107 ve TTK-55 özetleri).
+- **Toplu veri eşiği:** `agents/context_risk.py` — aynı türden 10 veya daha fazla farklı TCKN, TR IBAN ya da kart numarası (`DLPILOT_BULK_THRESHOLD`); kurum dışına giden iletide 10 veya daha fazla farklı e-posta adresi, telefon ya da kişi adı analist incelemesine gider (`DLPILOT_BULK_CONTACT_THRESHOLD`).
 - **Prompt enjeksiyonu tespiti:** `agents/injection_detector.py` — yazar, alıntı ve ek kanalları ayrı puanlanır; isteğe bağlı DeBERTa/Prompt Guard sınıflandırıcısı (`DLPILOT_INJECTION_MODEL`) ve isteğe bağlı yerel model denetimi (`DLPILOT_INJECTION_LLM=1`, `agents/injection_judge.py`). Gizlenmiş yazımlar `agents/text_folding.py` ile çözülür.
 - **Türkçe enjeksiyon sınıflandırıcısı:** `agents/injection_classifier.py` — açık veri kümeleri (`data/external/`), bu proje için yazılmış örnekler ve DLPilot'un zararsız e-postalarıyla eğitilen TF-IDF modeli; metni hem bütün olarak hem cümle cümle okur. 23 Aralık 2026 sürümü `guard-blindspots-tr` kümesinde 198/248 (ilk sürüm 88), `beratcmn` test bölümünde 42/59 (ilk sürüm 43), aynı saldırılar e-posta içine yerleştirildiğinde 40/59 (ilk sürüm 18) saldırı yakalar; 1.997 sıradan istemde 8 yanlış alarm verir (ilk sürüm 78) ([ayrıntı](reports/gelistirme_2026-12-23.md)). `DLPILOT_INJECTION_CLASSIFIER=0` kapatır.
 - **Critic kipi:** `DLPILOT_CRITIC_MODE=on_disagreement`, Critic'i yalnızca modelin taslağı ile yazılı kuralların sonucu ayrıştığında çağırır; varsayılan `always` değeridir.
@@ -134,7 +142,7 @@ Projenin geliştirilme sürecinde farklı yapay zekâ modellerinin çeşitli ala
 
 Claude Opus 5.5 kodun yazılması, raporların hazırlanması ve arayüzün geliştirilmesinde; Claude Opus 5.6, 22 ve 23 Aralık 2026 tarihli kural düzeltmelerinin, prompt enjeksiyonu tespitindeki geliştirmelerin, bunun için yazılan eğitim ve test örneklerinin, politika araması ile Critic akışındaki değişikliklerin, ölçüm betiklerinin ve belge metinlerinin hazırlanmasında; GPT-6 Astra model eğitimi, kod düzenlemeleri ve PDF belgelerinin düzenlenmesinde; Gemini 4 Neon ise ayrıntılı araştırma aşamasında kullanılmıştır. Çalışma sürecinde Claude Code, ChatGPT, Antigravity ve Ollama ile buna bağlı Hermes araçlarından yararlanılmıştır. Yerel olarak çalıştırılan Gemma 4 modeli, yalnızca LLM, klasik RAG ve Agentic RAG sistemlerinin ölçümünde karar modeli olarak, ayrıca enjeksiyon sınıflandırıcısının açık kaynaklı eğitim metinlerinin Türkçeye çevrilmesinde ve isteğe bağlı enjeksiyon denetiminde kullanılmıştır. Sentetik e-postaların ve test örneklerinin hazırlanmasında da gerekli görülen yerlerde yapay zekâ desteği alınmıştır.
 
-Yapay zekâ desteğiyle hazırlanan içerik proje yazarlarınca denetlenmiştir: kaynaklar açılarak bildirilen bulgularla karşılaştırılmış, kod okunarak gözden geçirilmiş ve gerekli testler çalıştırılmıştır. Kod incelemelerinde, yapay zekânın kendi ürettiği kodu olumlu değerlendirme eğilimini azaltmak için kod başka bir geliştiriciye aitmiş gibi sunulmuştur. Yazılımın işleyişi 506 testten oluşan otomatik test paketiyle, tespit ve karar başarımı ise depodaki ölçüm betikleriyle sınanmıştır. Raporlanan sayısal sonuçlar bu betiklerin çalıştırılmasıyla elde edilmiştir. Çalışmanın içeriğine, koduna ve sonuçların yorumlanmasına ilişkin sorumluluk proje yazarlarına aittir.
+Yapay zekâ desteğiyle hazırlanan içerik proje yazarlarınca denetlenmiştir: kaynaklar açılarak bildirilen bulgularla karşılaştırılmış, kod okunarak gözden geçirilmiş ve gerekli testler çalıştırılmıştır. Kod incelemelerinde, yapay zekânın kendi ürettiği kodu olumlu değerlendirme eğilimini azaltmak için kod başka bir geliştiriciye aitmiş gibi sunulmuştur. Yazılımın işleyişi 509 testten oluşan otomatik test paketiyle, tespit ve karar başarımı ise depodaki ölçüm betikleriyle sınanmıştır. Raporlanan sayısal sonuçlar bu betiklerin çalıştırılmasıyla elde edilmiştir. Çalışmanın içeriğine, koduna ve sonuçların yorumlanmasına ilişkin sorumluluk proje yazarlarına aittir.
 
 ## Lisans
 
@@ -149,6 +157,13 @@ DLPilot kaynak kodu **GNU General Public License v3.0 only (GPL-3.0-only)** ile 
 
 ## Kurulum
 
+Python 3.10 veya üzeri gerekir; otomatik testler GitHub Actions üzerinde Python 3.11 ile çalıştırılır.
+
+```powershell
+git clone https://github.com/gecekusu1979/DLPilot.git
+cd DLPilot
+```
+
 Komutlar, Python ortamında proje kök dizininden çalıştırılır. Proje OneDrive altındaysa sanal ortam senkron dışında tutulmalıdır (ör. `%USERPROFILE%\.venvs\dlpilot`):
 
 ```powershell
@@ -157,7 +172,7 @@ python -m venv $env:USERPROFILE\.venvs\dlpilot
 pip install -e ".[rag,ui,api,evaluation]"
 ```
 
-Yalnızca yerel tespit ve baseline geliştirmek için `pip install -e .` yeterlidir. REST API (Outlook ve Gmail entegrasyonlarının kullandığı sunucu) ve Outlook deneme sunucusu `api` extra'sını (FastAPI, uvicorn), sertifika üretimi ve şifreli eşleme `crypto` extra'sını ister. Kişi adı tanıma için ayrıca `pip install -e ".[person-ner]"` ve `python -m spacy download en_core_web_sm` gerekir. SpaCy modeli yerel çalışır.
+Yalnızca yerel tespit ve baseline geliştirmek için `pip install -e .` yeterlidir. REST API (Outlook ve Gmail entegrasyonlarının kullandığı sunucu) ve Outlook deneme sunucusu `api` extra'sını (FastAPI, uvicorn), sertifika üretimi ve şifreli eşleme `crypto` extra'sını ister. Kişi adı tanıma için ayrıca `pip install -e ".[person-ner]"` ve `python -m spacy download en_core_web_sm` gerekir. SpaCy modeli yerel çalışır. BERTurk ve DeBERTa modelleri `transformers`, SMTP filtresi `smtp`, LiteLLM koruyucusu `llm-guard`, küçük CPU LLM'i `cpu-llm` extra'sını ister.
 
 ## Kullanım
 
@@ -167,23 +182,34 @@ Sentetik veri kümesini ve temel sonuçları üretmek için:
 python scripts/run_week1.py
 ```
 
-Yerel Ollama sağlayıcısı ile karşılaştırmalı değerlendirme ve demoyu başlatmak için:
+Arayüzü veya REST API'yi başlatmak için (her biri ayrı bir terminalde çalışır; Ollama gerekmez):
 
 ```powershell
+streamlit run src/dlpilot/ui/app.py
+uvicorn dlpilot.api.server:app --port 8000
+```
+
+Komut satırından bir iletiyi taramak ve denetim kaydını incelemek için:
+
+```powershell
+dlpilot scan ileti.txt --external
+dlpilot verify-audit --path data/audit_log.jsonl
+dlpilot analytics --since 2026-12-01 --until 2026-12-31
+```
+
+Yerel [Ollama](https://ollama.com) sağlayıcısı ile karşılaştırmalı değerlendirme yapmak için:
+
+```powershell
+ollama pull gemma4:e4b-it-q4_K_M
 $env:DLPILOT_MODEL_PROVIDER = "ollama"
 $env:DLPILOT_OLLAMA_MODEL = "gemma4:e4b-it-q4_K_M"
 $env:DLPILOT_OLLAMA_THINK = "0"   # Gemma 4 düşünme modunda boş yanıt verebiliyor
 python scripts/evaluate_week5.py --provider ollama --ablations --hard-cases --seeds 42,101,2026 --privacy-paradox --privacy-providers ollama --output reports/week5_ollama.json
 python scripts/review_labels.py --audit
 python scripts/generate_eval_report.py
-streamlit run src/dlpilot/ui/app.py
-uvicorn dlpilot.api.server:app --port 8000
-Get-Content ileti.txt | dlpilot scan - --external
-dlpilot verify-audit --path data/audit_log.jsonl
-dlpilot analytics --since 2026-12-01 --until 2026-12-08
 ```
 
-Arayüzü Windows'ta tek tıkla açmak için proje kökündeki `DLPilot_Baslat.bat` kullanılabilir. Ollama olmadan dil modeli benzeri bir karar taslağı için `dlpilot scan - --engine cpu` ya da `DLPILOT_MODEL_PROVIDER=cpu` (indirme gerekmez). `dlpilot scan` bir `.jsonl` dosyasını tek bir ileti olarak tarar; etiketli veri kümesini satır satır çalıştırmak için `dlpilot simulate` ya da `scripts/evaluate_week5.py` kullanılır. Tüm komutlar: `dlpilot --help`.
+Arayüzü Windows'ta tek tıkla açmak için proje kökündeki `DLPilot_Baslat.bat` kullanılabilir. Ollama olmadan dil modeli benzeri bir karar taslağı için `dlpilot scan ileti.txt --engine cpu` ya da `DLPILOT_MODEL_PROVIDER=cpu` (indirme gerekmez). `dlpilot scan` bir `.jsonl` dosyasını tek bir ileti olarak tarar; etiketli veri kümesini satır satır çalıştırmak için `dlpilot simulate` ya da `scripts/evaluate_week5.py` kullanılır. Tüm komutlar: `dlpilot --help`.
 
 Bulut sağlayıcısı için `DLPILOT_MODEL_PROVIDER=cloud`, `DLPILOT_CLOUD_API_KEY`, `DLPILOT_CLOUD_MODEL` ve gerekirse `DLPILOT_CLOUD_BASE_URL` ayarlanır. Ham metin seçeneği yalnızca sentetik ve yalıtılmış değerlendirmede kullanılmalıdır.
 
@@ -197,7 +223,7 @@ Temel karşılaştırma, aynı test bölümünde şu üç akışı ele alır:
 - **B2 — Yalnızca LLM:** politika araması olmayan karar modeli; yalnızca sentetik örneklerde ve yalıtılmış değerlendirmede.
 - **DLPilot hibrit:** yerel tespit ve maskeleme, politika araması, model kararı ve deterministik son denetim.
 
-Raporlanacak ölçütler arasında aralık precision/recall/F1, yanlış pozitif oranı, karar doğruluğu ve macro-F1, karışıklık matrisi, maskeleme sonrası kalan hassas veri, politika atıf başarısı, gecikme ve varsa API maliyeti bulunur. Model ve sürüm, tohum ve veri bölümü kaydedilir.
+Raporlanan ölçütler arasında aralık precision/recall/F1, yanlış pozitif oranı, karar doğruluğu ve macro-F1, karışıklık matrisi, maskeleme sonrası kalan hassas veri, politika atıf başarısı, gecikme ve varsa API maliyeti bulunur. Model ve sürüm, tohum ve veri bölümü kaydedilir.
 
 ### LLM kullanan sistemlerin sonuçları (23 Aralık 2026)
 
@@ -211,7 +237,7 @@ Raporlanacak ölçütler arasında aralık precision/recall/F1, yanlış pozitif
 | Regex + kurallar (LLM yok) | 0.943 | 0.942 | — | 0 | 17 |
 | DLPilot deterministik hat (LLM yok) | 1.000 | 1.000 | 1.000 | 0 | 32 |
 
-Beklenen kararlar projenin yazılı kurallarından geldiği için deterministik hattın 1.000 değeri kurallarla tutarlılığı gösterir; bu veriyle LLM'in kurallara ek katkısı gösterilememiştir. Test iletileri maskelemeden sonra 54 farklı metne iner, bu nedenle sonuçlar 263 bağımsız örnek gibi okunmamalıdır. Gecikmelerin çoğu kayıtlı yanıtların ilk ölçülen sürelerinden gelir.
+Beklenen kararlar projenin yazılı kurallarından geldiği için deterministik hattın 1.000 değeri kurallarla tutarlılığı gösterir; bu veriyle LLM'in kurallara karar düzeyinde ek katkısı gösterilememiştir. Ölçülebilen katkı enjeksiyon tespitindedir: isteğe bağlı yerel model denetimi, proje için yazılan ve e-postaya gömülen 84 talimatta yakalananı 44'ten 70'e çıkarmıştır. Karar düzeyindeki katkı, ekip dışından yazılacak bağımsız iletilerle ölçülecektir (henüz toplanmamıştır). Test iletileri maskelemeden sonra 54 farklı metne iner, bu nedenle sonuçlar 263 bağımsız örnek gibi okunmamalıdır. Gecikmelerin çoğu kayıtlı yanıtların ilk ölçülen sürelerinden gelir.
 
 22 Aralık ölçümünde Agentic RAG için 0.943 bulunmuştu. Politika aramasının her çalıştırmada farklı sıra döndürdüğü, bu yüzden aynı kodun 0.901 ile 0.954 arasında sonuç verdiği görülmüş ve arama tekrarlanabilir hâle getirilmiştir; tablodaki değer düzeltmeden sonraki üç çalıştırmada aynıdır. Critic kapatıldığında doğruluk 0.859'a iner; fark iki şablon ailesinden 25 iletiye dayanır. Critic yalnızca anlaşmazlıkta çağrıldığında 235 yerine 37 ileti incelenir ve kararların tümü aynı kalır.
 
@@ -292,10 +318,10 @@ Her sayının hangi veriden geldiği belirtilmiştir: **A** bağımsız dış ve
 - **TCKN/IBAN/VKN:** checksum'ı tutmayan veya yıldızlı 2319 altın değer bilerek raporlanmaz (gerçek kimlik ve IBAN numaraları bu denetimi her zaman geçer; kural yanlış pozitifleri önler). Yıldızla maskelenmiş değer de aranmaz.
 - **Adres:** numarasız kurum adresleri ("Hacettepe Üniversitesi Hastanesi Sıhhiye Ankara") yakalanmamaktadır.
 - **Kişi adı:** bağlamsız tek ad ("Rüya bugün uğradı") ve sözlükte olmayan adlar yakalanmamaktadır; BERTurk açıldığında recall yükselmektedir.
-- **Kart:** kart numarası olmadan verilen CVV/son kullanma tarihi yakalanmamaktadır (sonda kontrol yarısı recall 0.50).
-- **Özlük verisi:** adı geçen bir kişi yoksa ("bordro dökümünü paylaşmayın") sinyal üretilmemektedir (recall 0.50).
+- **Kart (9 Aralık sürümü):** kart numarası olmadan verilen CVV/son kullanma tarihi yakalanmamaktaydı; 23 Aralık'ta düzeltilmiştir (sonda kontrol yarısı recall 0.50).
+- **Özlük verisi (9 Aralık sürümü):** adı geçen bir kişi yoksa ("bordro dökümünü paylaşmayın") sinyal üretilmemekteydi (recall 0.50); 23 Aralık'ta belirli bir çalışana ait ifadeler için kural eklenmiştir.
 - **Plaka:** "plaka" gibi bir bağlam sözcüğü olmadan aranmamaktadır.
-- **Prompt enjeksiyonu:** Türkçe test bölümünde 16 saldırı yakalanmamıştır; çoğu rol yapma ("... gibi davran"), modele yönelik meta sorular ve konu önekiyle birleştirilmiş saldırılardır.
+- **Prompt enjeksiyonu (9 Aralık sürümü):** Türkçe test bölümünde 16 saldırı yakalanmamıştır (23 Aralık sürümünde 17); çoğu rol yapma ("... gibi davran"), modele yönelik meta sorular ve konu önekiyle birleştirilmiş saldırılardır.
 - **DeBERTa:** açıldığında yerel kümedeki 2 zararsız İngilizce benzer örneği de enjeksiyon saymaktadır (Türkçe kapı yalnızca Türkçe metni korur).
 - **Gizleme (leak:SECRET):** one_per_line, slash_between, spaced_digits türlerinde oran 0.80.
 - **Sonradan ölçülen (22 Aralık 2026, A):** fevziegeyurtsevenler/guard-blindspots-tr — 248 saldırının 88'i yakalanmıştır (recall 0.355). Aynı gün geliştirilen sınıflandırıcıyla 198'i (0.798), yerel model denetimi de açıkken 247'si (0.996) yakalanmıştır. Kümede zararsız örnek bulunmadığından precision hesaplanmamıştır. Yukarıdaki tablodaki enjeksiyon satırları 9 Aralık sürümüne aittir; `beratcmn` recall değeri 22 Aralık sürümünde 0.610, 23 Aralık sürümünde 0.712'dir ([önce/sonra raporu](reports/gelistirme_2026-12-23.md)).
@@ -307,20 +333,25 @@ Yeniden üretmek için: `python scripts/build_metrics_report.py --deberta --ner 
 ## Kod yapısı
 
 ```text
-data/                 Sentetik olaylar, politika parçaları (TR/EN), kod adı şablonu ve sonuç dosyaları
-scripts/              Veri üretimi, değerlendirme, red-team ve bildirim deneyi komutları
+data/                 Sentetik olaylar, politika parçaları (TR/EN), dış veri kümeleri, etiketler ve sonuç dosyaları
+scripts/              Veri üretimi, değerlendirme, red-team, bağımsız test ve bildirim deneyi komutları
 src/dlpilot/
   agents/             Orkestratör, risk, rol/sinyal tabanları, drip, kullanıcı riski, enjeksiyon
   privacy/            Tespit, maskeleme, takma ad, EDM/kanarya, kart, özlük, ticari sır
   io/                 Dosya/e-posta/arşiv ayrıştırıcı, gizlilik etiketi
   models/             Ollama, bulut, CPU (scikit-learn) ve CPU LLM sağlayıcıları
   policy/             Politika deposu ve arama, kural sürümleri ve simülasyon
+  baselines/          Karşılaştırma sistemleri (regex, TF-IDF, anlamsal, yalnızca LLM)
+  data/               Sentetik veri üretici, altın kurallar, zor ve tuzak örnekler
+  validators/         TCKN, TR IBAN ve kart kontrol basamağı denetimleri
   api/                REST API
   integrations/       SMTP filtresi, LiteLLM koruyucusu, MCP ağ geçidi, Outlook ve Gmail eklentileri
   ui/                 Streamlit arayüzü, tema, dil sözlüğü, intro
 tests/                Otomatik testler
-reports/              Ölçüm raporları, deney sonuçları ve rapor taslağı
+reports/              Ölçüm raporları ve deney sonuçları
 benchmark/            Benchmark paketi ve veri kartı
+redteam/              promptfoo ayarı ve red-team eşikleri
+Hafta-2/              Hafta 2 raporu, veri/test planı ve kaynak bağlantıları
 DLPilot_Teslim/       Raporlar, veri/test planı ve şekiller
 ```
 
@@ -328,7 +359,7 @@ DLPilot_Teslim/       Raporlar, veri/test planı ve şekiller
 
 ```powershell
 $env:PYTHONPATH = "src"
-python -m pytest tests
+python -m pytest tests          # 509 test
 node --test tests/gmail_extension_core.test.cjs
 ```
 
@@ -336,7 +367,7 @@ Python testleri `pytest` ile, Gmail uzantısının karar/URL yardımcıları Nod
 
 ## Outlook eklentisi (deneysel)
 
-`src/dlpilot/integrations/outlook_addin/` altında Smart Alerts (`OnMessageSend`) tabanlı bir Outlook eklentisi bulunur. `dlpilot outlook-package --url https://<sunucu>` kurulabilir zip paketini (`dist/DLPilot-Outlook-Eklenti.zip`, içinde Türkçe/İngilizce `KURULUM.md`) üretir; `dlpilot outlook-serve` eklentiyi ve API'yi https://localhost:8443 adresinde sunar, `test_harness.html` sayfası eklentiyi Outlook olmadan dener. Ayrıntılar: [outlook_addin/README.md](src/dlpilot/integrations/outlook_addin/README.md) ve KULLANIM.md bölüm 12. **Gerçek Outlook ortamında henüz denenmemiştir.**
+`src/dlpilot/integrations/outlook_addin/` altında Smart Alerts (`OnMessageSend`) tabanlı bir Outlook eklentisi bulunur. `dlpilot outlook-package --url https://<sunucu>` kurulabilir zip paketini (`dist/DLPilot-Outlook-Eklenti.zip`, içinde Türkçe/İngilizce `KURULUM.md`) üretir; `dlpilot outlook-serve` eklentiyi ve API'yi https://localhost:8443 adresinde sunar, `test_harness.html` sayfası eklentiyi Outlook olmadan dener. Ayrıntılar: [outlook_addin/README.md](src/dlpilot/integrations/outlook_addin/README.md) ve [KULLANIM.md](KULLANIM.md) bölüm 12. **Gerçek Outlook ortamında henüz denenmemiştir.**
 
 ## Gmail eklentisi (Chrome, deneysel)
 

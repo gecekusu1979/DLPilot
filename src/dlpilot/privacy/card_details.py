@@ -28,8 +28,8 @@ _EXPIRY = re.compile(
 )
 
 _CVV_ALONE = re.compile(
-    r"(?<![a-zA-Zçğıöşü])(?i:cvv2?|cvc2?)(?:['’]?(?i:si|sı|su|sü|m|miz|n|niz|yi|yı))?\s{0,3}(?i:kodu|numarası|no)?\s{0,3}"
-    r"(?:[:=#\-]\s{0,3})?(\d{3,4})(?![\d/.\-]|\s{0,2}(?i:hane|rakam|basamak|tl|adet|kişi))"
+    r"(?<![a-zA-Zçğıöşü])(?i:cvv2?|cvc2?)(?:['’]?(?i:si|sı|su|sü|m|miz|n|niz|yi|yı))?\s{0,3}(?i:kod(?:u|um|umuz|unu|unuz)|numarası|no)?\s{0,3}"
+    r"(?:[:=#\-]\s{0,3})?(\d{3,4})(?!\d|[/.\-]\d|\s{0,2}(?i:hane|rakam|basamak|tl|adet|kişi))"
 )
 
 

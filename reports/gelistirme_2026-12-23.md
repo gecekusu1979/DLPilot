@@ -83,7 +83,7 @@ Yerel model sütununda 400 metinlik sabit örneklemler kullanılmıştır. `bera
 
 ## Doğrulama
 
-- Otomatik test paketi: 506 testin 506'sı geçmiştir (459'dan 506'ya).
+- Otomatik test paketi: 509 testin 509'u geçmiştir (459'dan 509'a). Yukarıdaki ölçümler 506 testlik sürümle yapılmıştır. Sonradan yalnızca cümle sonundaki CVV'nin ("CVV kodu 482.") kaçması düzeltilmiştir; yeni kural etiketli 1.074 iletinin hiçbirinde ek bulgu üretmemiştir.
 - Red-team kapısı geçmiş, zararsız metinlerde yanlış alarm görülmemiştir.
 
 ## Sınırlar

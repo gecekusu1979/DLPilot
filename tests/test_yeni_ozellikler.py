@@ -72,8 +72,11 @@ def test_card_cvv_and_expiry_are_masked(masker):
 
 
 def test_three_digit_numbers_without_a_card_stay(masker):
+    # A code written after CVV is reported without a card number too; the date and the room number are not.
     text = "Toplantı 12/27 tarihinde 123 numaralı salonda; CVV kelimesi geçse de kart yok: CVV 456."
-    assert not {"CARD_CVV", "CARD_EXPIRY"} & {f.entity_type for f in masker.mask(text).findings}
+    found = [(f.entity_type, text[f.start:f.end]) for f in masker.mask(text).findings
+             if f.entity_type in {"CARD_CVV", "CARD_EXPIRY"}]
+    assert found == [("CARD_CVV", "456")]
 
 
 # 2. Bulk (instance count) -----------------------------------------------------
